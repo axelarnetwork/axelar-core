@@ -91,6 +91,31 @@ func TestSig(t *testing.T) {
 	})
 }
 
+// collidingKey returns a private key other than the given one, crafted so that the given signature over
+// the given payload hash verifies under both public keys. Verification only compares the x coordinate of
+// the recovered point against r, and both R and -R share that coordinate, so for a signature (r, s) over
+// payload hash z produced with private key d the sibling private key is d' = -d - 2*z*r^-1 (mod n).
+func collidingKey(privateKey *btcec.PrivateKey, sig *ec.Signature, payloadHash exported.Hash) *btcec.PrivateKey {
+	r := sig.R()
+
+	var rInv btcec.ModNScalar
+	rInv.InverseValNonConst(&r)
+
+	var z btcec.ModNScalar
+	z.SetByteSlice(payloadHash)
+
+	var two btcec.ModNScalar
+	two.SetInt(2)
+
+	var negD btcec.ModNScalar
+	negD.Set(&privateKey.Key).Negate()
+
+	var d btcec.ModNScalar
+	d.Set(&z).Mul(&rInv).Mul(&two).Negate().Add(&negD)
+
+	return btcec.PrivKeyFromScalar(&d)
+}
+
 func TestSigningSession(t *testing.T) {
 	var (
 		signingSession types.SigningSession
@@ -377,6 +402,43 @@ func TestSigningSession(t *testing.T) {
 		givenNewSignSession.
 			When2(whenSignaturesAreCreated).
 			When2(whenIsNotExpired).
+			When("another participant has a public key that the same signature verifies under", func() {
+				// validators[1] gets a crafted key so that a single signature of validators[0] is valid for both
+				privateKey := privateKeys[validators[0].String()]
+				sig := ec.Sign(privateKey, signingSession.MultiSig.PayloadHash)
+				collidingPrivateKey := collidingKey(privateKey, sig, signingSession.MultiSig.PayloadHash)
+
+				privateKeys[validators[1].String()] = collidingPrivateKey
+				signingSession.Key.PubKeys[validators[1].String()] = collidingPrivateKey.PubKey().SerializeCompressed()
+
+				signature = sig.Serialize()
+				signatures[validators[0].String()] = signature
+				signatures[validators[1].String()] = signature
+			}).
+			Then("should only accept the signature once and still be able to complete the session", func(t *testing.T) {
+				pubKey0 := signingSession.Key.PubKeys[validators[0].String()]
+				pubKey1 := signingSession.Key.PubKeys[validators[1].String()]
+
+				assert.NotEqual(t, pubKey0, pubKey1)
+				assert.True(t, signature.Verify(signingSession.MultiSig.PayloadHash, pubKey0))
+				assert.True(t, signature.Verify(signingSession.MultiSig.PayloadHash, pubKey1))
+
+				assert.NoError(t, signingSession.AddSig(blockHeight, validators[0], signature))
+				assert.ErrorContains(t, signingSession.AddSig(blockHeight, validators[1], signature), "duplicate signature")
+
+				// the remaining participant pushes the session over the signing threshold
+				assert.NoError(t, signingSession.AddSig(blockHeight, validators[2], signatures[validators[2].String()]))
+				assert.Equal(t, exported.Completed, signingSession.State)
+
+				actual, err := signingSession.Result()
+				assert.NoError(t, err)
+				assert.NoError(t, actual.ValidateBasic())
+			}).
+			Run(t, 5)
+
+		givenNewSignSession.
+			When2(whenSignaturesAreCreated).
+			When2(whenIsNotExpired).
 			Then("should be able to complete the signing session", func(t *testing.T) {
 				startBlockHeight := blockHeight
 
@@ -421,6 +483,22 @@ func TestSigningSession(t *testing.T) {
 				_, err := signingSession.Result()
 
 				assert.Error(t, err)
+			}).
+			Run(t)
+
+		// a duplicate signature is fatal here, which is why AddSig must never let one into the session
+		givenNewSignSession.
+			When2(whenSignaturesAreCreated).
+			When("is completed with a duplicate signature", func() {
+				signingSession.State = exported.Completed
+				signingSession.CompletedAt = signingSession.ExpiresAt - 1
+				signingSession.MultiSig.Sigs = map[string]types.Signature{
+					validators[1].String(): signatures[validators[1].String()],
+					validators[2].String(): signatures[validators[1].String()],
+				}
+			}).
+			Then("should panic", func(t *testing.T) {
+				assert.Panics(t, func() { _, _ = signingSession.Result() })
 			}).
 			Run(t)
 
