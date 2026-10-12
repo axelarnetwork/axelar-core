@@ -234,3 +234,69 @@ func (mock *RewardMock) SetPendingRefundCalls() []struct {
 	mock.lockSetPendingRefund.RUnlock()
 	return calls
 }
+
+// Ensure, that FeePolicyMock does implement types.FeePolicy.
+// If this is not the case, regenerate this file with moq.
+var _ types.FeePolicy = &FeePolicyMock{}
+
+// FeePolicyMock is a mock implementation of types.FeePolicy.
+//
+//	func TestSomethingThatUsesFeePolicy(t *testing.T) {
+//
+//		// make and configure a mocked types.FeePolicy
+//		mockedFeePolicy := &FeePolicyMock{
+//			GetAllowedFeeDenomsFunc: func(ctx sdk.Context) []string {
+//				panic("mock out the GetAllowedFeeDenoms method")
+//			},
+//		}
+//
+//		// use mockedFeePolicy in code that requires types.FeePolicy
+//		// and then make assertions.
+//
+//	}
+type FeePolicyMock struct {
+	// GetAllowedFeeDenomsFunc mocks the GetAllowedFeeDenoms method.
+	GetAllowedFeeDenomsFunc func(ctx sdk.Context) []string
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// GetAllowedFeeDenoms holds details about calls to the GetAllowedFeeDenoms method.
+		GetAllowedFeeDenoms []struct {
+			// Ctx is the ctx argument value.
+			Ctx sdk.Context
+		}
+	}
+	lockGetAllowedFeeDenoms sync.RWMutex
+}
+
+// GetAllowedFeeDenoms calls GetAllowedFeeDenomsFunc.
+func (mock *FeePolicyMock) GetAllowedFeeDenoms(ctx sdk.Context) []string {
+	if mock.GetAllowedFeeDenomsFunc == nil {
+		panic("FeePolicyMock.GetAllowedFeeDenomsFunc: method is nil but FeePolicy.GetAllowedFeeDenoms was just called")
+	}
+	callInfo := struct {
+		Ctx sdk.Context
+	}{
+		Ctx: ctx,
+	}
+	mock.lockGetAllowedFeeDenoms.Lock()
+	mock.calls.GetAllowedFeeDenoms = append(mock.calls.GetAllowedFeeDenoms, callInfo)
+	mock.lockGetAllowedFeeDenoms.Unlock()
+	return mock.GetAllowedFeeDenomsFunc(ctx)
+}
+
+// GetAllowedFeeDenomsCalls gets all the calls that were made to GetAllowedFeeDenoms.
+// Check the length with:
+//
+//	len(mockedFeePolicy.GetAllowedFeeDenomsCalls())
+func (mock *FeePolicyMock) GetAllowedFeeDenomsCalls() []struct {
+	Ctx sdk.Context
+} {
+	var calls []struct {
+		Ctx sdk.Context
+	}
+	mock.lockGetAllowedFeeDenoms.RLock()
+	calls = mock.calls.GetAllowedFeeDenoms
+	mock.lockGetAllowedFeeDenoms.RUnlock()
+	return calls
+}
