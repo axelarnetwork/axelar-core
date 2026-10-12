@@ -57,7 +57,7 @@ func MakeEncodingConfig() EncodingConfig {
 	return EncodingConfig{
 		InterfaceRegistry: interfaceRegistry,
 		Codec:             wrappedCodec,
-		TxConfig:          txCfg,
+		TxConfig:          txConfigWrapper{TxConfig: txCfg},
 		Amino:             amino,
 	}
 }
