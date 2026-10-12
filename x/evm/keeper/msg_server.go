@@ -108,6 +108,9 @@ func (s msgServer) ConfirmGatewayTx(c context.Context, req *types.ConfirmGateway
 func (s msgServer) ConfirmGatewayTxs(c context.Context, req *types.ConfirmGatewayTxsRequest) (*types.ConfirmGatewayTxsResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
 
+	// The EndBlocker work each tx ID triggers is not gas metered, so charge for it here
+	ctx.GasMeter().ConsumeGas(types.ConfirmGatewayTxGasCost*uint64(len(req.TxIDs)), "confirm gateway txs")
+
 	chain, ok := s.nexus.GetChain(ctx, req.Chain)
 	if !ok {
 		return nil, fmt.Errorf("%s is not a registered chain", req.Chain)

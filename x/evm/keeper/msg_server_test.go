@@ -1032,6 +1032,82 @@ func TestHandleMsgConfirmGatewayTxs(t *testing.T) {
 	})
 }
 
+// TestHandleMsgConfirmGatewayTxsGasPerTxID checks that every tx ID in a ConfirmGatewayTxs
+// request is charged ConfirmGatewayTxGasCost, so batching cannot confirm TxLimit txs for the
+// price of one and the number of polls a block can create stays bounded.
+func TestHandleMsgConfirmGatewayTxsGasPerTxID(t *testing.T) {
+	const (
+		snapshotGas = 70000
+		pollGas     = 200000
+	)
+
+	validators := slices.Expand(func(int) snapshot.Participant { return snapshot.NewParticipant(rand2.ValAddr(), math.OneUint()) }, 10)
+
+	// gasUsed returns the gas the handler charges for confirming txCount tx IDs. The store-level
+	// costs are mocked away, so the snapshot creation and poll initialization costs are stubbed in
+	// explicitly to stand in for the real per-message and per-tx work.
+	gasUsed := func(t *testing.T, txCount int) store.Gas {
+		ctx := rand2.Context(fake.NewMultiStore(), t)
+
+		ck := &mock.ChainKeeperMock{
+			GetRequiredConfirmationHeightFunc: func(sdk.Context) uint64 { return 10 },
+			GetParamsFunc:                     func(sdk.Context) types.Params { return types.DefaultParams()[0] },
+			GetGatewayAddressFunc:             func(sdk.Context) (types.Address, bool) { return evmTestUtils.RandomAddress(), true },
+		}
+		bk := &mock.BaseKeeperMock{
+			LoggerFunc:   func(ctx sdk.Context) log.Logger { return ctx.Logger() },
+			ForChainFunc: func(sdk.Context, nexus.ChainName) (types.ChainKeeper, error) { return ck, nil },
+		}
+		n := &mock.NexusMock{
+			GetChainFunc:            func(sdk.Context, nexus.ChainName) (nexus.Chain, bool) { return nexus.Chain{}, true },
+			IsChainActivatedFunc:    func(sdk.Context, nexus.Chain) bool { return true },
+			GetChainMaintainersFunc: func(sdk.Context, nexus.Chain) []sdk.ValAddress { return slices.Expand2(rand2.ValAddr, 10) },
+		}
+		snapshotter := &mock.SnapshotterMock{
+			GetProxyFunc: func(sdk.Context, sdk.ValAddress) (sdk.AccAddress, bool) { return rand2.AccAddr(), true },
+			CreateSnapshotFunc: func(ctx sdk.Context, _ []sdk.ValAddress, _ func(snapshot.ValidatorI) bool, _ func(math.Uint) math.Uint, _ utils.Threshold) (snapshot.Snapshot, error) {
+				ctx.GasMeter().ConsumeGas(snapshotGas, "create snapshot")
+
+				return snapshot.NewSnapshot(ctx.BlockTime(), ctx.BlockHeight(), validators, math.NewUint(10)), nil
+			},
+		}
+		pollID := vote.PollID(0)
+		v := &mock.VoterMock{
+			InitializePollFunc: func(ctx sdk.Context, _ vote.PollBuilder) (vote.PollID, error) {
+				ctx.GasMeter().ConsumeGas(pollGas, "initialize poll")
+				pollID += 1
+
+				return pollID, nil
+			},
+		}
+		s := &mock.SlashingKeeperMock{
+			IsTombstonedFunc: func(context.Context, sdk.ConsAddress) bool { return false },
+		}
+
+		msgServer := keeper.NewMsgServerImpl(bk, n, v, snapshotter, &mock.StakingKeeperMock{}, s, &mock.MultisigKeeperMock{}, &mock.PermissionMock{})
+
+		req := types.NewConfirmGatewayTxsRequest(rand.AccAddr(), nexus.ChainName(rand.Str(5)), slices.Expand2(evmTestUtils.RandomHash, txCount))
+		require.NoError(t, req.ValidateBasic())
+
+		gasBefore := ctx.GasMeter().GasConsumed()
+		_, err := msgServer.ConfirmGatewayTxs(sdk.WrapSDKContext(ctx), req)
+		require.NoError(t, err)
+
+		return ctx.GasMeter().GasConsumed() - gasBefore
+	}
+
+	for txCount := 1; txCount <= types.TxLimit; txCount++ {
+		expected := store.Gas(snapshotGas) + store.Gas(txCount)*(pollGas+types.ConfirmGatewayTxGasCost)
+		assert.EqualValues(t, expected, gasUsed(t, txCount),
+			"confirming %d txs must be charged ConfirmGatewayTxGasCost per tx ID", txCount)
+	}
+
+	// batching must not be cheaper than sending the tx IDs one at a time, up to the setup that is
+	// unavoidably shared once per message
+	assert.Greater(t, gasUsed(t, types.TxLimit), (types.TxLimit-1)*gasUsed(t, 1),
+		"batching %d txs must not undercut %d separate requests", types.TxLimit, types.TxLimit)
+}
+
 func createSignedDeployTx() *evmTypes.Transaction {
 	generator := rand.PInt64Gen()
 
