@@ -694,6 +694,7 @@ func InitCustomAntePostDecorators(
 
 func initMessageAnteDecorators(encodingConfig axelarParams.EncodingConfig, keepers *KeeperCache) ante.MessageAnteHandler {
 	return ante.ChainMessageAnteDecorators(
+		ante.NewLimitDistributionDeposits(GetKeeper[feepolicyKeeper.Keeper](keepers)),
 		ante.NewLogMsgDecorator(encodingConfig.Codec),
 		ante.NewCheckCommissionRate(GetKeeper[stakingkeeper.Keeper](keepers)),
 		ante.NewUndelegateDecorator(
