@@ -752,8 +752,8 @@ github.com/aws/aws-sdk-go-v2/service/route53 v1.1.1/go.mod h1:rLiOUrPLW/Er5kRcQ7
 github.com/aws/aws-sdk-go-v2/service/sso v1.1.1/go.mod h1:SuZJxklHxLAXgLTc1iFXbEWkXs7QRTQpCLGaKIprQW0=
 github.com/aws/aws-sdk-go-v2/service/sts v1.1.1/go.mod h1:Wi0EBZwiz/K44YliU0EKxqTCJGUfYTWXrrBwkq736bM=
 github.com/aws/smithy-go v1.1.0/go.mod h1:EzMw8dbp/YJL4A5/sbhGddag+NPT7q084agLbB9LgIw=
-github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20260727171651-58987c2bcde6 h1:2slxfclcikgoHOeex8ITxNTvmS6d6luFhStcgloJmSg=
-github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20260727171651-58987c2bcde6/go.mod h1:b/De6uhCfooGEy4kE5G4C0A+MxK9aPr0nZNMyR+PmY0=
+github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548 h1:raR1T1KTW0DeIVW6PKUgXzlRXmmqHNwTqd6xNOtjI3s=
+github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548/go.mod h1:b/De6uhCfooGEy4kE5G4C0A+MxK9aPr0nZNMyR+PmY0=
 github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef h1:rN32Y7m0/UJiPYgwRUP1ms63X68q+wb76HKDSHirohw=
 github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef/go.mod h1:97R1+QA1t4u4gACmI9uj7rG6QbimaHl2VHZ1daAepo0=
 github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06 h1:R7rrsY44+AJB7iQTttGFBeiL2gSalycC/LWVRUyvbos=
