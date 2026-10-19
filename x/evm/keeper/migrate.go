@@ -1,6 +1,8 @@
 package keeper
 
 import (
+	"strings"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/axelarnetwork/axelar-core/utils"
@@ -12,6 +14,42 @@ import (
 // registration (and bump ConsensusVersion) when a store migration is needed.
 func NoOpMigration(_ sdk.Context) error {
 	return nil
+}
+
+// The commandBatchSizeLimit for chain families whose destination has a per-transaction
+// size limit below the go-ethereum family's 128 KB.
+var commandBatchSizeLimitSeed = map[string]uint32{
+	"linea":    45000, // 60 KiB per-tx limit
+	"filecoin": 49000, // 64 KiB per-tx limit
+	"arbitrum": 80000, // 95 KiB per-tx limit
+}
+
+// commandBatchSizeLimitFor resolves the seed budget for a registered chain name.
+func commandBatchSizeLimitFor(chainName string) uint32 {
+	name := strings.ToLower(chainName)
+	for prefix, seed := range commandBatchSizeLimitSeed {
+		if strings.HasPrefix(name, prefix) {
+			return seed
+		}
+	}
+
+	return uint32(types.DefaultCommandBatchSizeLimit)
+}
+
+// Seeds the commandBatchSizeLimit param for every existing EVM chain.
+func SeedCommandBatchSizeLimit(k *BaseKeeper, n types.Nexus) func(ctx sdk.Context) error {
+	return func(ctx sdk.Context) error {
+		for _, chain := range slices.Filter(n.GetChains(ctx), types.IsEVMChain) {
+			ck, err := k.ForChain(ctx, chain.Name)
+			if err != nil {
+				return err
+			}
+
+			ck.(chainKeeper).getSubspace().Set(ctx, types.KeyCommandBatchSizeLimit, commandBatchSizeLimitFor(chain.Name.String()))
+		}
+
+		return nil
+	}
 }
 
 // AlwaysMigrateBytecode migrates contracts bytecode for all evm chains (CRUCIAL, DO NOT DELETE AND ALWAYS REGISTER)

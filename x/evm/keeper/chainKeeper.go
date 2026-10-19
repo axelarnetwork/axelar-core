@@ -68,6 +68,11 @@ func (k chainKeeper) getCommandsGasLimit(ctx sdk.Context) uint32 {
 	return getParam[uint32](k, ctx, types.KeyCommandsGasLimit)
 }
 
+// returns the EVM network's bound on the ABI-encoded size of a command batch's data payload
+func (k chainKeeper) getCommandBatchSizeLimit(ctx sdk.Context) int {
+	return int(getParam[uint32](k, ctx, types.KeyCommandBatchSizeLimit))
+}
+
 func (k chainKeeper) GetChainID(ctx sdk.Context) (math.Int, bool) {
 	network := k.GetNetwork(ctx)
 	return k.GetChainIDByNetwork(ctx, network)
@@ -373,13 +378,22 @@ func (k chainKeeper) CreateNewBatchToSign(ctx sdk.Context) (types.CommandBatch, 
 
 	chainID := math.NewIntFromBigInt(k.getSigner(ctx).ChainID())
 	gasLimit := k.getCommandsGasLimit(ctx)
+	sizeLimit := k.getCommandBatchSizeLimit(ctx)
 	gasCost := firstCmd.MaxGasCost
+	dataSize := types.CommandBatchDataBaseSize + firstCmd.MarginalBatchDataSize()
 	keyID := firstCmd.KeyID
 	filter := func(value codec.ProtoMarshaler) bool {
 		cmd, ok := value.(*types.Command)
-		gasCost += cmd.MaxGasCost
+		if !ok {
+			return false
+		}
 
-		return ok && cmd.KeyID == keyID && gasCost <= gasLimit
+		gasCost += cmd.MaxGasCost
+		dataSize += cmd.MarginalBatchDataSize()
+
+		return cmd.KeyID == keyID &&
+			gasCost <= gasLimit &&
+			dataSize <= sizeLimit
 	}
 
 	commands := []types.Command{firstCmd.Clone()}

@@ -7799,6 +7799,9 @@ paths:
                   transfer_limit:
                     type: string
                     format: uint64
+                  command_batch_size_limit:
+                    type: integer
+                    format: int64
                 title: Params is the parameter set for this module
       tags:
         - MsgService
@@ -7870,6 +7873,9 @@ paths:
                   transfer_limit:
                     type: string
                     format: uint64
+                  command_batch_size_limit:
+                    type: integer
+                    format: int64
                 title: Params is the parameter set for this module
         default:
           description: An unexpected error response.
@@ -61774,6 +61780,9 @@ definitions:
       transfer_limit:
         type: string
         format: uint64
+      command_batch_size_limit:
+        type: integer
+        format: int64
     title: Params is the parameter set for this module
   axelar.evm.v1beta1.ParamsResponse:
     type: object
@@ -61837,6 +61846,9 @@ definitions:
           transfer_limit:
             type: string
             format: uint64
+          command_batch_size_limit:
+            type: integer
+            format: int64
         title: Params is the parameter set for this module
   axelar.evm.v1beta1.PendingCommandsResponse:
     type: object
@@ -62085,6 +62097,9 @@ definitions:
           transfer_limit:
             type: string
             format: uint64
+          command_batch_size_limit:
+            type: integer
+            format: int64
         title: Params is the parameter set for this module
   axelar.evm.v1beta1.UpdateParamsResponse:
     type: object
