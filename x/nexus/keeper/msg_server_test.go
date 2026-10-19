@@ -2,6 +2,7 @@ package keeper_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"cosmossdk.io/log"
@@ -188,6 +189,77 @@ func TestRetryFailedMessage(t *testing.T) {
 		dequeuedMsg, ok := k.DequeueRouteMessage(ctx)
 		assert.True(t, ok)
 		assert.Equal(t, msg.ID, dequeuedMsg.ID)
+	})
+
+	t.Run("route message queue is too long", func(t *testing.T) {
+		k.SetChain(ctx, evm.Ethereum)
+		k.ActivateChain(ctx, evm.Ethereum)
+
+		// start from an empty queue
+		for _, ok := k.DequeueRouteMessage(ctx); ok; _, ok = k.DequeueRouteMessage(ctx) {
+		}
+
+		newFailedMessage := func() nexus.GeneralMessage {
+			msg := nexus.GeneralMessage{
+				ID: rand.NormalizedStr(10),
+				Sender: nexus.CrossChainAddress{
+					Chain:   evm.Ethereum,
+					Address: evmtestutils.RandomAddress().Hex(),
+				},
+				Recipient: nexus.CrossChainAddress{
+					Chain:   evm.Ethereum,
+					Address: evmtestutils.RandomAddress().Hex(),
+				},
+				PayloadHash:   evmtestutils.RandomHash().Bytes(),
+				Status:        nexus.Approved,
+				SourceTxID:    evmtestutils.RandomHash().Bytes(),
+				SourceTxIndex: 0,
+			}
+
+			assert.NoError(t, k.SetNewMessage(ctx, msg))
+			assert.NoError(t, k.RouteMessage(ctx, msg.ID))
+			assert.NoError(t, k.SetMessageFailed(ctx, msg.ID))
+
+			return msg
+		}
+
+		// fill the queue up to the limit; retrying is still allowed at exactly the limit
+		for i := 0; i < keeper.MaxRouteMessageQueueSizeForRetry; i++ {
+			assert.NoError(t, k.EnqueueRouteMessage(ctx, newFailedMessage().ID))
+		}
+
+		msg := newFailedMessage()
+		_, err := msgServer.RetryFailedMessage(ctx, &types.RetryFailedMessageRequest{
+			Sender: rand.AccAddr().String(),
+			ID:     msg.ID,
+		})
+		assert.NoError(t, err)
+
+		// the queue now holds more messages than the limit, so further retries are rejected
+		msg = newFailedMessage()
+		_, err = msgServer.RetryFailedMessage(ctx, &types.RetryFailedMessageRequest{
+			Sender: rand.AccAddr().String(),
+			ID:     msg.ID,
+		})
+		assert.ErrorContains(t, err, fmt.Sprintf("more than %d messages are pending routing", keeper.MaxRouteMessageQueueSizeForRetry))
+
+		// draining the queue back to the limit allows retries again
+		_, ok := k.DequeueRouteMessage(ctx)
+		assert.True(t, ok)
+
+		_, err = msgServer.RetryFailedMessage(ctx, &types.RetryFailedMessageRequest{
+			Sender: rand.AccAddr().String(),
+			ID:     msg.ID,
+		})
+		assert.NoError(t, err)
+	})
+
+	t.Run("limit 0 allows retries only on an empty queue, -1 disables them", func(t *testing.T) {
+		for _, ok := k.DequeueRouteMessage(ctx); ok; _, ok = k.DequeueRouteMessage(ctx) {
+		}
+
+		assert.False(t, k.RouteMessageQueueExceeds(ctx, 0))
+		assert.True(t, k.RouteMessageQueueExceeds(ctx, -1))
 	})
 }
 

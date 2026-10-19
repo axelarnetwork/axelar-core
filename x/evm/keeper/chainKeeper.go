@@ -179,6 +179,15 @@ func (k chainKeeper) GetERC20TokenBySymbol(ctx sdk.Context, symbol string) types
 
 // GetConfirmedEventQueue returns a queue of all the confirmed events
 func (k chainKeeper) GetConfirmedEventQueue(ctx sdk.Context) utils.KVQueue {
+	return k.getConfirmedEventQueue(ctx)
+}
+
+// ConfirmedEventQueueExceeds returns true if the confirmed event queue holds more than the given number of events
+func (k chainKeeper) ConfirmedEventQueueExceeds(ctx sdk.Context, size int64) bool {
+	return k.getConfirmedEventQueue(ctx).ExceedsSize(size)
+}
+
+func (k chainKeeper) getConfirmedEventQueue(ctx sdk.Context) utils.GeneralKVQueue {
 	blockHeightBz := make([]byte, 8)
 	binary.BigEndian.PutUint64(blockHeightBz, uint64(ctx.BlockHeight()))
 
