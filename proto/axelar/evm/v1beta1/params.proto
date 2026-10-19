@@ -29,6 +29,7 @@ message Params {
   int64 voting_grace_period = 13;
   int64 end_blocker_limit = 14;
   uint64 transfer_limit = 15;
+  uint32 command_batch_size_limit = 16;
 }
 
 message PendingChain {
