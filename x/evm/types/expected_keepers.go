@@ -67,6 +67,7 @@ type ChainKeeper interface {
 	DeleteUnsignedCommandBatchID(ctx sdk.Context)
 
 	GetConfirmedEventQueue(ctx sdk.Context) utils.KVQueue
+	ConfirmedEventQueueExceeds(ctx sdk.Context, size int64) bool
 	GetEvent(ctx sdk.Context, eventID EventID) (Event, bool)
 	SetConfirmedEvent(ctx sdk.Context, event Event) error
 	RetryEvent(ctx sdk.Context, eventID EventID) error

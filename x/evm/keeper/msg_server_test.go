@@ -853,7 +853,12 @@ func TestRetryFailedEvent(t *testing.T) {
 			ck.EnqueueConfirmedEventFunc = func(sdk.Context, types.EventID) error {
 				return nil
 			}
+			ck.ConfirmedEventQueueExceedsFunc = func(sdk.Context, int64) bool { return false }
 		}
+	}
+
+	queueExceeded := func() {
+		ck.ConfirmedEventQueueExceedsFunc = func(sdk.Context, int64) bool { return true }
 	}
 
 	When("chain is not found", chainFound(false)).
@@ -896,6 +901,25 @@ func TestRetryFailedEvent(t *testing.T) {
 			_, err := msgServer.RetryFailedEvent(sdk.WrapSDKContext(ctx), req)
 			assert.NoError(t, err)
 			assert.Len(t, ck.EnqueueConfirmedEventCalls(), 1)
+		}).
+		Run(t)
+
+	When("chain is found", chainFound(true)).
+		When("chain is activated", isChainActivated(true)).
+		When("event is failed", eventFound(true, types.EventFailed)).
+		When("the confirmed event queue is too long", queueExceeded).
+		Then("should return error without modifying the event or the queue", func(t *testing.T) {
+			retryCalls := len(ck.RetryEventCalls())
+			enqueueCalls := len(ck.EnqueueConfirmedEventCalls())
+
+			_, err := msgServer.RetryFailedEvent(sdk.WrapSDKContext(ctx), req)
+
+			assert.ErrorContains(t, err, fmt.Sprintf("more than %d events are pending processing", keeper.MaxConfirmedEventQueueSizeForRetry))
+			assert.Len(t, ck.RetryEventCalls(), retryCalls)
+			assert.Len(t, ck.EnqueueConfirmedEventCalls(), enqueueCalls)
+
+			calls := ck.ConfirmedEventQueueExceedsCalls()
+			assert.EqualValues(t, keeper.MaxConfirmedEventQueueSizeForRetry, calls[len(calls)-1].Size)
 		}).
 		Run(t)
 
