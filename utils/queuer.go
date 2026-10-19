@@ -118,6 +118,27 @@ func (q GeneralKVQueue) IsEmpty() bool {
 	return !iter.Valid()
 }
 
+// ExceedsSize returns true if the queue holds more than the given number of items.
+func (q GeneralKVQueue) ExceedsSize(size int64) bool {
+	if size < 0 {
+		return true
+	}
+
+	iter := store.KVStorePrefixIterator(q.store.KVStore, q.name.AsKey())
+	defer CloseLogError(iter, q.logger)
+
+	var count int64
+	for ; iter.Valid(); iter.Next() {
+		count++
+
+		if count > size {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Keys returns a list with the keys for the values still enqueued
 func (q GeneralKVQueue) Keys() []Key {
 	iter := store.KVStorePrefixIterator(q.store.KVStore, q.name.AsKey())

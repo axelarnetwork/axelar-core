@@ -1485,6 +1485,9 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //
 //		// make and configure a mocked types.ChainKeeper
 //		mockedChainKeeper := &ChainKeeperMock{
+//			ConfirmedEventQueueExceedsFunc: func(ctx sdk.Context, size int64) bool {
+//				panic("mock out the ConfirmedEventQueueExceeds method")
+//			},
 //			CreateERC20TokenFunc: func(ctx sdk.Context, asset string, details types.TokenDetails, address types.Address) (types.ERC20Token, error) {
 //				panic("mock out the CreateERC20Token method")
 //			},
@@ -1600,6 +1603,9 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //
 //	}
 type ChainKeeperMock struct {
+	// ConfirmedEventQueueExceedsFunc mocks the ConfirmedEventQueueExceeds method.
+	ConfirmedEventQueueExceedsFunc func(ctx sdk.Context, size int64) bool
+
 	// CreateERC20TokenFunc mocks the CreateERC20Token method.
 	CreateERC20TokenFunc func(ctx sdk.Context, asset string, details types.TokenDetails, address types.Address) (types.ERC20Token, error)
 
@@ -1710,6 +1716,13 @@ type ChainKeeperMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// ConfirmedEventQueueExceeds holds details about calls to the ConfirmedEventQueueExceeds method.
+		ConfirmedEventQueueExceeds []struct {
+			// Ctx is the ctx argument value.
+			Ctx sdk.Context
+			// Size is the size argument value.
+			Size int64
+		}
 		// CreateERC20Token holds details about calls to the CreateERC20Token method.
 		CreateERC20Token []struct {
 			// Ctx is the ctx argument value.
@@ -1929,6 +1942,7 @@ type ChainKeeperMock struct {
 			Params types.Params
 		}
 	}
+	lockConfirmedEventQueueExceeds    sync.RWMutex
 	lockCreateERC20Token              sync.RWMutex
 	lockCreateNewBatchToSign          sync.RWMutex
 	lockDeleteUnsignedCommandBatchID  sync.RWMutex
@@ -1965,6 +1979,42 @@ type ChainKeeperMock struct {
 	lockSetGateway                    sync.RWMutex
 	lockSetLatestSignedCommandBatchID sync.RWMutex
 	lockSetParams                     sync.RWMutex
+}
+
+// ConfirmedEventQueueExceeds calls ConfirmedEventQueueExceedsFunc.
+func (mock *ChainKeeperMock) ConfirmedEventQueueExceeds(ctx sdk.Context, size int64) bool {
+	if mock.ConfirmedEventQueueExceedsFunc == nil {
+		panic("ChainKeeperMock.ConfirmedEventQueueExceedsFunc: method is nil but ChainKeeper.ConfirmedEventQueueExceeds was just called")
+	}
+	callInfo := struct {
+		Ctx  sdk.Context
+		Size int64
+	}{
+		Ctx:  ctx,
+		Size: size,
+	}
+	mock.lockConfirmedEventQueueExceeds.Lock()
+	mock.calls.ConfirmedEventQueueExceeds = append(mock.calls.ConfirmedEventQueueExceeds, callInfo)
+	mock.lockConfirmedEventQueueExceeds.Unlock()
+	return mock.ConfirmedEventQueueExceedsFunc(ctx, size)
+}
+
+// ConfirmedEventQueueExceedsCalls gets all the calls that were made to ConfirmedEventQueueExceeds.
+// Check the length with:
+//
+//	len(mockedChainKeeper.ConfirmedEventQueueExceedsCalls())
+func (mock *ChainKeeperMock) ConfirmedEventQueueExceedsCalls() []struct {
+	Ctx  sdk.Context
+	Size int64
+} {
+	var calls []struct {
+		Ctx  sdk.Context
+		Size int64
+	}
+	mock.lockConfirmedEventQueueExceeds.RLock()
+	calls = mock.calls.ConfirmedEventQueueExceeds
+	mock.lockConfirmedEventQueueExceeds.RUnlock()
+	return calls
 }
 
 // CreateERC20Token calls CreateERC20TokenFunc.

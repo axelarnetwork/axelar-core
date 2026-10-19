@@ -113,6 +113,9 @@ var _ nexustypes.Nexus = &NexusMock{}
 //			RouteMessageFunc: func(ctx cosmossdktypes.Context, id string, routingCtx ...github_com_axelarnetwork_axelar_core_x_nexus_exported.RoutingContext) error {
 //				panic("mock out the RouteMessage method")
 //			},
+//			RouteMessageQueueExceedsFunc: func(ctx cosmossdktypes.Context, size int64) bool {
+//				panic("mock out the RouteMessageQueueExceeds method")
+//			},
 //			SetMessageExecutedFunc: func(ctx cosmossdktypes.Context, id string) error {
 //				panic("mock out the SetMessageExecuted method")
 //			},
@@ -212,6 +215,9 @@ type NexusMock struct {
 
 	// RouteMessageFunc mocks the RouteMessage method.
 	RouteMessageFunc func(ctx cosmossdktypes.Context, id string, routingCtx ...github_com_axelarnetwork_axelar_core_x_nexus_exported.RoutingContext) error
+
+	// RouteMessageQueueExceedsFunc mocks the RouteMessageQueueExceeds method.
+	RouteMessageQueueExceedsFunc func(ctx cosmossdktypes.Context, size int64) bool
 
 	// SetMessageExecutedFunc mocks the SetMessageExecuted method.
 	SetMessageExecutedFunc func(ctx cosmossdktypes.Context, id string) error
@@ -416,6 +422,13 @@ type NexusMock struct {
 			// RoutingCtx is the routingCtx argument value.
 			RoutingCtx []github_com_axelarnetwork_axelar_core_x_nexus_exported.RoutingContext
 		}
+		// RouteMessageQueueExceeds holds details about calls to the RouteMessageQueueExceeds method.
+		RouteMessageQueueExceeds []struct {
+			// Ctx is the ctx argument value.
+			Ctx cosmossdktypes.Context
+			// Size is the size argument value.
+			Size int64
+		}
 		// SetMessageExecuted holds details about calls to the SetMessageExecuted method.
 		SetMessageExecuted []struct {
 			// Ctx is the ctx argument value.
@@ -466,6 +479,7 @@ type NexusMock struct {
 	lockRegisterFee               sync.RWMutex
 	lockRemoveChainMaintainer     sync.RWMutex
 	lockRouteMessage              sync.RWMutex
+	lockRouteMessageQueueExceeds  sync.RWMutex
 	lockSetMessageExecuted        sync.RWMutex
 	lockSetNewMessage             sync.RWMutex
 	lockSetParams                 sync.RWMutex
@@ -1468,6 +1482,42 @@ func (mock *NexusMock) RouteMessageCalls() []struct {
 	mock.lockRouteMessage.RLock()
 	calls = mock.calls.RouteMessage
 	mock.lockRouteMessage.RUnlock()
+	return calls
+}
+
+// RouteMessageQueueExceeds calls RouteMessageQueueExceedsFunc.
+func (mock *NexusMock) RouteMessageQueueExceeds(ctx cosmossdktypes.Context, size int64) bool {
+	if mock.RouteMessageQueueExceedsFunc == nil {
+		panic("NexusMock.RouteMessageQueueExceedsFunc: method is nil but Nexus.RouteMessageQueueExceeds was just called")
+	}
+	callInfo := struct {
+		Ctx  cosmossdktypes.Context
+		Size int64
+	}{
+		Ctx:  ctx,
+		Size: size,
+	}
+	mock.lockRouteMessageQueueExceeds.Lock()
+	mock.calls.RouteMessageQueueExceeds = append(mock.calls.RouteMessageQueueExceeds, callInfo)
+	mock.lockRouteMessageQueueExceeds.Unlock()
+	return mock.RouteMessageQueueExceedsFunc(ctx, size)
+}
+
+// RouteMessageQueueExceedsCalls gets all the calls that were made to RouteMessageQueueExceeds.
+// Check the length with:
+//
+//	len(mockedNexus.RouteMessageQueueExceedsCalls())
+func (mock *NexusMock) RouteMessageQueueExceedsCalls() []struct {
+	Ctx  cosmossdktypes.Context
+	Size int64
+} {
+	var calls []struct {
+		Ctx  cosmossdktypes.Context
+		Size int64
+	}
+	mock.lockRouteMessageQueueExceeds.RLock()
+	calls = mock.calls.RouteMessageQueueExceeds
+	mock.lockRouteMessageQueueExceeds.RUnlock()
 	return calls
 }
 

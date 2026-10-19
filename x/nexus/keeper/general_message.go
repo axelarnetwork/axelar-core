@@ -273,8 +273,13 @@ func (k Keeper) validateAddressAndAsset(ctx sdk.Context, address exported.CrossC
 	return k.validateAsset(ctx, address.Chain, asset.Denom)
 }
 
-func (k Keeper) getRouteMessageQueue(ctx sdk.Context) utils.KVQueue {
+func (k Keeper) getRouteMessageQueue(ctx sdk.Context) utils.BlockHeightKVQueue {
 	return utils.NewBlockHeightKVQueue(routeMessageQueue, k.getStore(ctx), ctx.BlockHeight(), k.Logger(ctx))
+}
+
+// RouteMessageQueueExceeds returns true if the route message queue holds more than the given number of messages
+func (k Keeper) RouteMessageQueueExceeds(ctx sdk.Context, size int64) bool {
+	return k.getRouteMessageQueue(ctx).ExceedsSize(size)
 }
 
 // EnqueueRouteMessage enqueues the given general message to be routed
