@@ -58,7 +58,7 @@ const (
 
 // MaxEventsPerVote limits the number of events in a single VoteEvents to prevent
 // memory exhaustion from large vote payloads being repeatedly loaded during poll processing.
-const MaxEventsPerVote = 20
+const MaxEventsPerVote = 75
 
 func validateBurnerCode(burnerCode []byte) error {
 	burnerCodeHash := crypto.Keccak256Hash(burnerCode).Hex()
