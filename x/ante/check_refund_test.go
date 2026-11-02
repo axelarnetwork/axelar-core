@@ -65,28 +65,28 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 			label:       "single non-refundable message",
 			succeeds:    true,
 			refundCount: 0,
-			msgs:        []sdk.Msg{&exported.WasmMessage{}},
+			msgs:        []sdk.Msg{&exported.WasmMessage{Sender: sender}},
 		},
 		{
 			label:       "multiple non-refundable messages",
 			succeeds:    true,
 			refundCount: 0,
-			msgs:        []sdk.Msg{&exported.WasmMessage{}, &evm.ConfirmGatewayTxsRequest{}, &axelarnet.LinkRequest{}},
+			msgs:        []sdk.Msg{&exported.WasmMessage{Sender: sender}, &evm.ConfirmGatewayTxsRequest{Sender: sender.String()}, &axelarnet.LinkRequest{Sender: sender.String()}},
 		},
 		{
 			label:       "single refundable message",
 			succeeds:    true,
 			refundCount: 1,
-			msgs:        []sdk.Msg{rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{})},
+			msgs:        []sdk.Msg{rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()})},
 		},
 		{
 			label:       "multiple refundable messages",
 			succeeds:    true,
 			refundCount: 3,
 			msgs: []sdk.Msg{
-				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
-				rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
-				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
+				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
+				rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
+				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
 			},
 		},
 		{
@@ -94,19 +94,21 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 			succeeds:    false,
 			refundCount: 0,
 			msgs: []sdk.Msg{
-				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
-				rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
-				&axelarnet.LinkRequest{},
-				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
+				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
+				rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
+				&axelarnet.LinkRequest{Sender: sender.String()},
+				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
 			},
 		},
 		{
 			label:       "multiple non-refundable batched messages",
 			succeeds:    true,
 			refundCount: 0,
+			// WasmMessage has no signer, so it can't be batched (it would fail the inner-signer
+			// binding here and equalSigners at execution); use signer-bearing non-refundable msgs.
 			msgs: []sdk.Msg{auxiliarytypes.NewBatchRequest(
 				sender,
-				[]sdk.Msg{&exported.WasmMessage{}, &evm.ConfirmGatewayTxsRequest{}, &axelarnet.LinkRequest{}},
+				[]sdk.Msg{&evm.ConfirmGatewayTxsRequest{Sender: sender.String()}, &axelarnet.LinkRequest{Sender: sender.String()}},
 			)},
 		},
 		{
@@ -116,10 +118,10 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 			msgs: []sdk.Msg{auxiliarytypes.NewBatchRequest(
 				sender,
 				[]sdk.Msg{
-					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
-					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
-					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
-					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
+					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
+					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
+					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
+					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
 				},
 			)},
 		},
@@ -130,9 +132,9 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 			msgs: []sdk.Msg{auxiliarytypes.NewBatchRequest(
 				sender,
 				[]sdk.Msg{
-					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
-					&axelarnet.LinkRequest{},
-					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
+					rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
+					&axelarnet.LinkRequest{Sender: sender.String()},
+					rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
 				},
 			)},
 		},
@@ -144,11 +146,11 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 				auxiliarytypes.NewBatchRequest(
 					sender,
 					[]sdk.Msg{
-						rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{}),
-						rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
+						rewardtypes.NewRefundMsgRequest(sender, &multisig.SubmitSignatureRequest{Sender: sender.String()}),
+						rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
 					},
 				),
-				&axelarnet.LinkRequest{},
+				&axelarnet.LinkRequest{Sender: sender.String()},
 			},
 		},
 		{
@@ -156,8 +158,8 @@ func TestCheckRefundFeeDecorator_AnteHandle(t *testing.T) {
 			succeeds:    false,
 			refundCount: 0,
 			msgs: []sdk.Msg{
-				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{}),
-				&votetypes.VoteRequest{},
+				rewardtypes.NewRefundMsgRequest(sender, &votetypes.VoteRequest{Sender: sender.String()}),
+				&votetypes.VoteRequest{Sender: sender.String()},
 			},
 		},
 	}

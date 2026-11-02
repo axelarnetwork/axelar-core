@@ -137,6 +137,62 @@ func TestBatch(t *testing.T) {
 		Run(t)
 }
 
+func TestBatchInnerSignerBinding(t *testing.T) {
+	encCfg := appParams.MakeEncodingConfig()
+	handler := ante.NewBatchDecorator(encCfg.Codec)
+
+	wrapperSigner := rand.AccAddr()
+	otherSigner := rand.AccAddr()
+
+	run := func(ctx sdk.Context, msgs ...sdk.Msg) error {
+		tx := &mock.FeeTxMock{GetMsgsFunc: func() []sdk.Msg { return msgs }}
+		_, err := handler.AnteHandle(ctx, tx, false,
+			func(sdk.Context, sdk.Tx, bool) (sdk.Context, error) { return sdk.Context{}, nil })
+		return err
+	}
+
+	voteOf := func(signer sdk.AccAddress) sdk.Msg {
+		return votetypes.NewVoteRequest(signer, vote.PollID(rand.PosI64()), evmTypes.NewVoteEvents(nexus.ChainName(rand.NormalizedStr(3))))
+	}
+
+	checkTx := sdk.Context{}
+	reCheckTx := sdk.Context{}.WithIsReCheckTx(true)
+
+	// wrappers whose inner message declares a different signer than the wrapper
+	batchMismatch := auxiliarytypes.NewBatchRequest(wrapperSigner, []sdk.Msg{&evmTypes.CreateDeployTokenRequest{Sender: otherSigner.String()}})
+	refundMismatch := rewardtypes.NewRefundMsgRequest(wrapperSigner, &evmTypes.CreateDeployTokenRequest{Sender: otherSigner.String()})
+	nestedMismatch := auxiliarytypes.NewBatchRequest(wrapperSigner, []sdk.Msg{
+		rewardtypes.NewRefundMsgRequest(wrapperSigner, &evmTypes.CreateDeployTokenRequest{Sender: otherSigner.String()}),
+	})
+
+	// an inner signer that differs from the wrapper's is rejected on CheckTx, at every nesting level
+	assert.ErrorIs(t, run(checkTx, batchMismatch), sdkerrors.ErrUnauthorized)
+	assert.ErrorIs(t, run(checkTx, refundMismatch), sdkerrors.ErrUnauthorized)
+	assert.ErrorIs(t, run(checkTx, nestedMismatch), sdkerrors.ErrUnauthorized)
+
+	// the binding depends only on tx bytes, so it is skipped on recheck: the decorator
+	// passes (state-dependent checks still run later in the ante chain)
+	assert.NoError(t, run(reCheckTx, batchMismatch))
+	assert.NoError(t, run(reCheckTx, refundMismatch))
+	assert.NoError(t, run(reCheckTx, nestedMismatch))
+
+	// when every inner signer equals the wrapper's signer, the wrapper passes on CheckTx
+	assert.NoError(t, run(checkTx, auxiliarytypes.NewBatchRequest(wrapperSigner, []sdk.Msg{voteOf(wrapperSigner)})))
+	assert.NoError(t, run(checkTx, rewardtypes.NewRefundMsgRequest(wrapperSigner, voteOf(wrapperSigner))))
+	assert.NoError(t, run(checkTx, auxiliarytypes.NewBatchRequest(wrapperSigner, []sdk.Msg{rewardtypes.NewRefundMsgRequest(wrapperSigner, voteOf(wrapperSigner))})))
+}
+
+// A RefundMsgRequest with no inner message must not panic in the wrapper checks.
+func TestWrapperChecksHandleNilRefundInner(t *testing.T) {
+	encCfg := appParams.MakeEncodingConfig()
+	msgs := []sdk.Msg{&rewardtypes.RefundMsgRequest{Sender: rand.AccAddr().String()}}
+
+	assert.NotPanics(t, func() {
+		assert.NoError(t, ante.ValidateWrappedMsgs(msgs))
+		assert.NoError(t, ante.ValidateWrappedMsgSigners(encCfg.Codec, msgs))
+	})
+}
+
 func TestBatchRejectsDisallowedNesting(t *testing.T) {
 	encCfg := appParams.MakeEncodingConfig()
 	handler := ante.NewBatchDecorator(encCfg.Codec)
@@ -168,8 +224,40 @@ func TestBatchRejectsDisallowedNesting(t *testing.T) {
 	refundInExec := authz.NewMsgExec(sender, []sdk.Msg{rewardtypes.NewRefundMsgRequest(sender, voteMsg)})
 	assert.ErrorIs(t, run(&refundInExec), sdkerrors.ErrUnauthorized)
 
+	// a RefundMsgRequest must not wrap another wrapper; its inner must be a leaf
+	execInRefund := authz.NewMsgExec(sender, []sdk.Msg{voteMsg})
+	assert.ErrorIs(t, run(rewardtypes.NewRefundMsgRequest(sender, &execInRefund)), sdkerrors.ErrUnauthorized)
+	assert.ErrorIs(t, run(rewardtypes.NewRefundMsgRequest(sender, auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{voteMsg}))), sdkerrors.ErrUnauthorized)
+	assert.ErrorIs(t, run(rewardtypes.NewRefundMsgRequest(sender, rewardtypes.NewRefundMsgRequest(sender, voteMsg))), sdkerrors.ErrUnauthorized)
+
+	// burying the wrapper one refund level below a batch must not evade the rule either
+	refundWrappingExec := authz.NewMsgExec(sender, []sdk.Msg{voteMsg})
+	batchRefundExec := auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{rewardtypes.NewRefundMsgRequest(sender, &refundWrappingExec)})
+	assert.ErrorIs(t, run(batchRefundExec), sdkerrors.ErrUnauthorized)
+
+	// a BatchRequest must not wrap another BatchRequest (no multi-level batching)
+	batchInBatch := auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{voteMsg})})
+	assert.ErrorIs(t, run(batchInBatch), sdkerrors.ErrUnauthorized)
+
+	// burying a MsgExec one batch level deeper must not evade the no-MsgExec-in-batch rule
+	execInInnerBatch := authz.NewMsgExec(sender, []sdk.Msg{voteMsg})
+	execInNestedBatch := auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{&execInInnerBatch})})
+	assert.ErrorIs(t, run(execInNestedBatch), sdkerrors.ErrUnauthorized)
+
 	flatExec := authz.NewMsgExec(sender, []sdk.Msg{voteMsg})
 	assert.NoError(t, run(&flatExec))
 	assert.NoError(t, run(auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{voteMsg})))
+	// the one permitted two-level shape: batching refunds (BatchRequest -> RefundMsgRequest -> leaf)
 	assert.NoError(t, run(auxiliarytypes.NewBatchRequest(sender, []sdk.Msg{rewardtypes.NewRefundMsgRequest(sender, voteMsg)})))
+
+	// shape checks are bytes-only, so they are skipped on recheck (a disallowed shape that
+	// passed first CheckTx is not re-rejected while it waits in the mempool)
+	runRecheck := func(msgs ...sdk.Msg) error {
+		tx := &mock.FeeTxMock{GetMsgsFunc: func() []sdk.Msg { return msgs }}
+		_, err := handler.AnteHandle(sdk.Context{}.WithIsReCheckTx(true), tx, false,
+			func(sdk.Context, sdk.Tx, bool) (sdk.Context, error) { return sdk.Context{}, nil })
+		return err
+	}
+	assert.NoError(t, runRecheck(batchInBatch))
+	assert.NoError(t, runRecheck(execInNestedBatch))
 }

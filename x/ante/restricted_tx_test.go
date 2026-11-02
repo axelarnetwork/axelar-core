@@ -14,6 +14,7 @@ import (
 	"github.com/axelarnetwork/axelar-core/testutils/rand"
 	"github.com/axelarnetwork/axelar-core/x/ante"
 	"github.com/axelarnetwork/axelar-core/x/ante/types/mock"
+	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
 	axelarnet "github.com/axelarnetwork/axelar-core/x/axelarnet/types"
 	evm "github.com/axelarnetwork/axelar-core/x/evm/types"
 	"github.com/axelarnetwork/axelar-core/x/permission/exported"
@@ -116,10 +117,13 @@ func TestRestrictedTx(t *testing.T) {
 			Then("stop tx", stopTx),
 
 		When("signer is empty", signerIsEmpty).Branch(
+			// These messages are top level, so an empty signer is stopped by base signature
+			// verification. (A wrapped inner with an empty signer is instead caught by the wrapper
+			// signer check or the authz handler, not here.)
 			When("msg role is unrestricted", msgRoleIsUnrestricted).
-				Then("stop tx", stopTx),
+				Then("let the msg through", letTxThrough),
 			When("msg role is unspecified", msgRoleIsUnspecified).
-				Then("stop tx", stopTx),
+				Then("let the msg through", letTxThrough),
 			When("msg role is chain management", msgRoleIsChainManagement).
 				Then("stop tx", stopTx),
 			When("msg role is access control", msgRoleIsAccessControl).
@@ -167,3 +171,114 @@ func TestAuthzMsgExecRejectsRoleGatedMsgs(t *testing.T) {
 
 	assert.NoError(t, execTx(&govv1.MsgVote{Voter: grantee.String()}))
 }
+
+// A MsgExec whose inner message has no extractable signer must be rejected at CheckTx, not
+// admitted and left to fail in the authz handler after the fee is paid.
+func TestMsgExecInnerWithUnextractableSignerIsRejectedAtCheckTx(t *testing.T) {
+	encCfg := app.MakeEncodingConfig()
+	permission := &mock.PermissionMock{
+		GetRoleFunc: func(sdk.Context, sdk.AccAddress) exported.Role { return exported.ROLE_UNRESTRICTED },
+	}
+	handler := sdk.ChainAnteDecorators(
+		ante.NewBatchDecorator(encCfg.Codec),
+		ante.NewAnteHandlerDecorator(
+			ante.ChainMessageAnteDecorators(ante.NewRestrictedTx(permission, encCfg.Codec)).ToAnteHandler()),
+	)
+
+	grantee := rand.AccAddr()
+	exec := authz.NewMsgExec(grantee, []sdk.Msg{&banktypes.MsgSend{FromAddress: ""}})
+	tx := &mock.FeeTxMock{GetMsgsFunc: func() []sdk.Msg { return []sdk.Msg{&exec} }}
+
+	_, err := handler(sdk.Context{}, tx, false)
+	assert.Error(t, err, "should be rejected at CheckTx, not in the authz handler after the fee is paid")
+}
+
+// A gated batch admitted while the signer holds the role must be evicted on recheck once the role
+// is revoked. This is what "RestrictedTx runs on recheck" buys: a role change while the tx waits in
+// the mempool is caught, even though the bytes-only wrapper checks are skipped on recheck.
+func TestGatedBatchEvictedOnRecheckAfterRoleRevoked(t *testing.T) {
+	encodingConfig := app.MakeEncodingConfig()
+	roleHolder := rand.AccAddr()
+
+	role := exported.ROLE_CHAIN_MANAGEMENT
+	permission := &mock.PermissionMock{
+		GetRoleFunc: func(_ sdk.Context, addr sdk.AccAddress) exported.Role {
+			if addr.Equals(roleHolder) {
+				return role
+			}
+			return exported.ROLE_UNRESTRICTED
+		},
+	}
+
+	handler := sdk.ChainAnteDecorators(
+		ante.NewBatchDecorator(encodingConfig.Codec),
+		ante.NewAnteHandlerDecorator(
+			ante.ChainMessageAnteDecorators(ante.NewRestrictedTx(permission, encodingConfig.Codec)).ToAnteHandler()),
+	)
+
+	batch := auxiliarytypes.NewBatchRequest(roleHolder, []sdk.Msg{&evm.CreateDeployTokenRequest{Sender: roleHolder.String()}})
+	tx := &mock.FeeTxMock{GetMsgsFunc: func() []sdk.Msg { return []sdk.Msg{batch} }}
+
+	// admitted on CheckTx while the signer holds the role
+	_, err := handler(sdk.Context{}, tx, false)
+	assert.NoError(t, err)
+
+	// the role is revoked while the tx sits in the mempool
+	role = exported.ROLE_UNRESTRICTED
+
+	// recheck re-runs the role check and evicts it
+	_, err = handler(sdk.Context{}.WithIsReCheckTx(true), tx, false)
+	assert.ErrorContains(t, err, "is not authorized")
+}
+
+func TestRestrictedTxRunsOnRecheck(t *testing.T) {
+	encodingConfig := app.MakeEncodingConfig()
+	unauthorized := rand.AccAddr()
+
+	var getRoleCalls int
+	permission := &mock.PermissionMock{
+		GetRoleFunc: func(sdk.Context, sdk.AccAddress) exported.Role {
+			getRoleCalls++
+			return exported.ROLE_UNRESTRICTED
+		},
+	}
+
+	// A message that is role-gated, sent by a signer without the role: rejected whenever the
+	// decorator runs
+	msg := &evm.CreateDeployTokenRequest{Sender: unauthorized.String()}
+	tx := &mock.TxMock{GetMsgsFunc: func() []sdk.Msg { return []sdk.Msg{msg} }}
+	handler := ante.NewAnteHandlerDecorator(
+		ante.ChainMessageAnteDecorators(ante.NewRestrictedTx(permission, encodingConfig.Codec)).ToAnteHandler())
+
+	_, err := handler.AnteHandle(sdk.Context{}, tx, false, mockNext)
+	assert.Error(t, err)
+	assert.Equal(t, 1, getRoleCalls)
+
+	_, err = handler.AnteHandle(sdk.Context{}.WithIsReCheckTx(true), tx, false, mockNext)
+	assert.Error(t, err)
+	assert.Equal(t, 2, getRoleCalls, "the role check must also run on recheck")
+}
+
+func TestRestrictedTxSkipsNonGatedMsgWork(t *testing.T) {
+	encodingConfig := app.MakeEncodingConfig()
+
+	var getRoleCalls int
+	permission := &mock.PermissionMock{
+		GetRoleFunc: func(sdk.Context, sdk.AccAddress) exported.Role {
+			getRoleCalls++
+			return exported.ROLE_UNRESTRICTED
+		},
+	}
+
+	// A non-role-gated message must not trigger a signer-role lookup, even with an empty signer.
+	msg := &banktypes.MsgSend{}
+	tx := &mock.TxMock{GetMsgsFunc: func() []sdk.Msg { return []sdk.Msg{msg} }}
+	handler := ante.NewAnteHandlerDecorator(
+		ante.ChainMessageAnteDecorators(ante.NewRestrictedTx(permission, encodingConfig.Codec)).ToAnteHandler())
+
+	_, err := handler.AnteHandle(sdk.Context{}, tx, false, mockNext)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, getRoleCalls, "no signer-role lookup for a non-role-gated message")
+}
+
+func mockNext(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) { return ctx, nil }

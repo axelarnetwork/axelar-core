@@ -15,6 +15,7 @@ import (
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	ibcclient "github.com/cosmos/ibc-go/v10/modules/core/02-client/types"
 	"github.com/stretchr/testify/assert"
 
@@ -23,8 +24,11 @@ import (
 	"github.com/axelarnetwork/axelar-core/cmd/axelard/cmd"
 	"github.com/axelarnetwork/axelar-core/testutils/fake"
 	"github.com/axelarnetwork/axelar-core/testutils/rand"
+	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
+	evmtypes "github.com/axelarnetwork/axelar-core/x/evm/types"
 	nexus "github.com/axelarnetwork/axelar-core/x/nexus/exported"
 	nexusmock "github.com/axelarnetwork/axelar-core/x/nexus/types/mock"
+	rewardtypes "github.com/axelarnetwork/axelar-core/x/reward/types"
 	"github.com/axelarnetwork/utils/funcs"
 	. "github.com/axelarnetwork/utils/test"
 )
@@ -62,7 +66,7 @@ func TestAnteHandlerMessenger_DispatchMsg(t *testing.T) {
 				messagehandlerCalled = true
 				return nil, nil, nil, nil
 			})
-		messenger = app.WithAnteHandlers(encoder, anteHandler, messageHandler)
+		messenger = app.WithAnteHandlers(encoder, anteHandler, messageHandler, app.MakeEncodingConfig().Codec)
 	}).Branch(
 		When("it dispatches an empty message", func() {
 			_, _, _, err = messenger.DispatchMsg(sdk.Context{}, nil, "", wasmvmtypes.CosmosMsg{})
@@ -199,6 +203,47 @@ func TestAnteHandlerMessenger_DispatchMsg(t *testing.T) {
 				assert.NoError(t, err)
 			}),
 	).Run(t)
+}
+
+// The wasm dispatch path bypasses the BatchDecorator, so it must run the wrapper checks itself.
+// Drive a wrapper message through the Custom encoder and assert the checks fire (and don't panic).
+func TestAnteHandlerMessenger_EnforcesWrapperChecks(t *testing.T) {
+	wrapperSigner := rand.AccAddr()
+	otherSigner := rand.AccAddr()
+
+	// dispatch the given messages through the Custom encoder, which reaches the wrapper checks
+	dispatch := func(msgs []sdk.Msg) (bool, error) {
+		anteCalled := false
+		encoder := wasm.MessageEncoders{
+			Custom: func(_ sdk.AccAddress, _ json.RawMessage) ([]sdk.Msg, error) { return msgs, nil },
+		}
+		anteHandler := func(ctx sdk.Context, _ []sdk.Msg, _ bool) (sdk.Context, error) {
+			anteCalled = true
+			return ctx, nil
+		}
+		messageHandler := wasmkeeper.MessageHandlerFunc(
+			func(_ sdk.Context, _ sdk.AccAddress, _ string, _ wasmvmtypes.CosmosMsg) ([]sdk.Event, [][]byte, [][]*codectypes.Any, error) {
+				return nil, nil, nil, nil
+			})
+		messenger := app.WithAnteHandlers(encoder, anteHandler, messageHandler, app.MakeEncodingConfig().Codec)
+
+		_, _, _, err := messenger.DispatchMsg(sdk.Context{}, nil, "",
+			wasmvmtypes.CosmosMsg{Custom: json.RawMessage(`{"foo":"bar"}`)})
+		return anteCalled, err
+	}
+
+	// a wrapper whose inner signer differs from the wrapper's is rejected before the ante handler runs
+	mismatch := auxiliarytypes.NewBatchRequest(wrapperSigner, []sdk.Msg{&evmtypes.CreateDeployTokenRequest{Sender: otherSigner.String()}})
+	anteCalled, err := dispatch([]sdk.Msg{mismatch})
+	assert.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+	assert.False(t, anteCalled)
+
+	// a RefundMsgRequest with no inner message must not panic in the checks
+	assert.NotPanics(t, func() {
+		anteCalled, err = dispatch([]sdk.Msg{&rewardtypes.RefundMsgRequest{Sender: wrapperSigner.String()}})
+	})
+	assert.NoError(t, err)
+	assert.True(t, anteCalled)
 }
 
 func TestMsgTypeBlacklistMessenger_DispatchMsg(t *testing.T) {
