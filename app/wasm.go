@@ -30,6 +30,7 @@ type AnteHandlerMessenger struct {
 	anteHandle ante.MessageAnteHandler
 	encoders   wasm.MessageEncoders
 	messenger  wasmkeeper.Messenger
+	cdc        codec.Codec
 }
 
 func (m AnteHandlerMessenger) DispatchMsg(ctx sdk.Context, contractAddr sdk.AccAddress, contractIBCPortID string, msg wasmvmtypes.CosmosMsg) (events []sdk.Event, data [][]byte, msgResponses [][]*codectypes.Any, err error) {
@@ -45,8 +46,11 @@ func (m AnteHandlerMessenger) DispatchMsg(ctx sdk.Context, contractAddr sdk.AccA
 		}
 
 		// this dispatch path skips the BatchDecorator, so enforce the wrapper-message
-		// invariant (no role-restricted / nested msgs inside authz MsgExec) here too
+		// invariants here too.
 		if err := ante.ValidateWrappedMsgs(sdkMsgs); err != nil {
+			return nil, nil, nil, err
+		}
+		if err := ante.ValidateWrappedMsgSigners(m.cdc, sdkMsgs); err != nil {
 			return nil, nil, nil, err
 		}
 
@@ -92,11 +96,12 @@ func assertSingleMessageIsSet(msg wasmvmtypes.CosmosMsg) error {
 	}
 }
 
-func WithAnteHandlers(encoders wasmkeeper.MessageEncoders, anteHandler ante.MessageAnteHandler, messenger wasmkeeper.Messenger) wasmkeeper.Messenger {
+func WithAnteHandlers(encoders wasmkeeper.MessageEncoders, anteHandler ante.MessageAnteHandler, messenger wasmkeeper.Messenger, cdc codec.Codec) wasmkeeper.Messenger {
 	return AnteHandlerMessenger{
 		encoders:   encoders,
 		anteHandle: anteHandler,
 		messenger:  messenger,
+		cdc:        cdc,
 	}
 }
 

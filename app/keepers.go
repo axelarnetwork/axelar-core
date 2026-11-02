@@ -191,7 +191,8 @@ func initWasmKeeper(encodingConfig axelarParams.EncodingConfig, keys map[string]
 					encoders,
 					initMessageAnteDecorators(encodingConfig, keepers),
 					// for security reasons we disallow some msg types that can be used for arbitrary calls
-					wasmkeeper.NewMessageHandlerChain(NewMsgTypeBlacklistMessenger(), old, nexusKeeper.NewMessenger(nexusK)))
+					wasmkeeper.NewMessageHandlerChain(NewMsgTypeBlacklistMessenger(), old, nexusKeeper.NewMessenger(nexusK)),
+					encodingConfig.Codec)
 			}),
 		wasmkeeper.WithWasmEngineDecorator(func(old wasmtypes.WasmEngine) wasmtypes.WasmEngine {
 			return nexusKeeper.NewWasmerEngine(old, nexusK)

@@ -7,6 +7,7 @@ import (
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/x/authz"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
 	permission "github.com/axelarnetwork/axelar-core/x/permission/exported"
 	rewardtypes "github.com/axelarnetwork/axelar-core/x/reward/types"
@@ -50,8 +51,14 @@ func NewBatchDecorator(cdc codec.Codec) BatchDecorator {
 
 // AnteHandle unwraps batch requests and passes them to the next AnteHandler
 func (b BatchDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (sdk.Context, error) {
-	if err := ValidateWrappedMsgs(tx.GetMsgs()); err != nil {
-		return ctx, err
+	// Shape checks and inner-signer binding are bytes-only, so skip them on recheck.
+	if !ctx.IsReCheckTx() {
+		if err := ValidateWrappedMsgs(tx.GetMsgs()); err != nil {
+			return ctx, err
+		}
+		if err := ValidateWrappedMsgSigners(b.cdc, tx.GetMsgs()); err != nil {
+			return ctx, err
+		}
 	}
 
 	tx, err := newTxWithUnwrappedMsgs(tx)
@@ -82,6 +89,9 @@ func unpackMsgs(msgs []sdk.Msg) ([]sdk.Msg, error) {
 			}
 			unpackedMsgs = append(unpackedMsgs, innerMsgs...)
 		case *rewardtypes.RefundMsgRequest:
+			if m.InnerMessage == nil {
+				continue
+			}
 			if inner := m.GetInnerMessage(); inner != nil {
 				unpackedMsgs = append(unpackedMsgs, inner)
 			}
@@ -91,8 +101,8 @@ func unpackMsgs(msgs []sdk.Msg) ([]sdk.Msg, error) {
 	return unpackedMsgs, nil
 }
 
-// ValidateWrappedMsgs rejects an authz MsgExec that wraps a role-restricted msg or another
-// wrapper (MsgExec, BatchRequest, RefundMsgRequest), and a BatchRequest that wraps a MsgExec.
+// ValidateWrappedMsgs bounds how deep messages may be wrapped. A message may be wrapped at most one
+// level, except RefundMsgRequest.
 func ValidateWrappedMsgs(msgs []sdk.Msg) error {
 	for _, msg := range msgs {
 		switch m := msg.(type) {
@@ -112,8 +122,82 @@ func ValidateWrappedMsgs(msgs []sdk.Msg) error {
 				return errorsmod.Wrap(sdkerrors.ErrUnauthorized, "authz MsgExec must not wrap a MsgExec, BatchRequest, or RefundMsgRequest")
 			}
 		case *auxiliarytypes.BatchRequest:
-			if containsMsgExec(m.UnwrapMessages()) {
-				return errorsmod.Wrap(sdkerrors.ErrUnauthorized, "BatchRequest must not wrap an authz MsgExec")
+			for _, inner := range m.UnwrapMessages() {
+				switch inner := inner.(type) {
+				case *authz.MsgExec:
+					return errorsmod.Wrap(sdkerrors.ErrUnauthorized, "BatchRequest must not wrap an authz MsgExec")
+				case *auxiliarytypes.BatchRequest:
+					return errorsmod.Wrap(sdkerrors.ErrUnauthorized, "BatchRequest must not wrap another BatchRequest")
+				case *rewardtypes.RefundMsgRequest:
+					if err := validateRefundInner(inner); err != nil {
+						return err
+					}
+				}
+			}
+		case *rewardtypes.RefundMsgRequest:
+			if err := validateRefundInner(m); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// validateRefundInner rejects a RefundMsgRequest that wraps another wrapper; its inner must be a leaf.
+func validateRefundInner(m *rewardtypes.RefundMsgRequest) error {
+	if m.InnerMessage == nil {
+		return nil
+	}
+
+	inner := m.GetInnerMessage()
+	if inner == nil {
+		return nil
+	}
+
+	if containsWrapperMsg([]sdk.Msg{inner}) {
+		return errorsmod.Wrap(sdkerrors.ErrUnauthorized, "RefundMsgRequest must not wrap a MsgExec, BatchRequest, or RefundMsgRequest")
+	}
+
+	return nil
+}
+
+// ValidateWrappedMsgSigners checks the signers of messages wrapped in a BatchRequest, a
+// RefundMsgRequest, or an authz MsgExec. A BatchRequest or RefundMsgRequest must declare the same
+// signer as every message it wraps. A MsgExec is not bound to its grantee (authz lets a grantee act
+// for a granter), so its inner signers are only required to be extractable, not to match.
+func ValidateWrappedMsgSigners(cdc codec.Codec, msgs []sdk.Msg) error {
+	for _, msg := range msgs {
+		switch m := msg.(type) {
+		case *auxiliarytypes.BatchRequest:
+			inners := m.UnwrapMessages()
+			if err := utils.RequireSameSigner(cdc, m, inners); err != nil {
+				return err
+			}
+			if err := ValidateWrappedMsgSigners(cdc, inners); err != nil {
+				return err
+			}
+		case *rewardtypes.RefundMsgRequest:
+			if m.InnerMessage == nil {
+				continue
+			}
+			if inner := m.GetInnerMessage(); inner != nil {
+				if err := utils.RequireSameSigner(cdc, m, []sdk.Msg{inner}); err != nil {
+					return err
+				}
+				if err := ValidateWrappedMsgSigners(cdc, []sdk.Msg{inner}); err != nil {
+					return err
+				}
+			}
+		case *authz.MsgExec:
+			inners, err := m.GetMessages()
+			if err != nil {
+				return errorsmod.Wrap(sdkerrors.ErrInvalidRequest, err.Error())
+			}
+			for _, inner := range inners {
+				if _, _, err := cdc.GetMsgV1Signers(inner); err != nil {
+					return errorsmod.Wrap(sdkerrors.ErrInvalidRequest, err.Error())
+				}
 			}
 		}
 	}
@@ -127,23 +211,13 @@ func containsRoleGatedMsg(msgs []sdk.Msg) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		switch role {
-		case permission.ROLE_ACCESS_CONTROL, permission.ROLE_CHAIN_MANAGEMENT:
+
+		if role != permission.ROLE_UNSPECIFIED && role != permission.ROLE_UNRESTRICTED {
 			return true, nil
 		}
 	}
 
 	return false, nil
-}
-
-func containsMsgExec(msgs []sdk.Msg) bool {
-	for _, msg := range msgs {
-		if _, ok := msg.(*authz.MsgExec); ok {
-			return true
-		}
-	}
-
-	return false
 }
 
 func containsWrapperMsg(msgs []sdk.Msg) bool {

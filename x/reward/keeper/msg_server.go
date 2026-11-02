@@ -1,10 +1,7 @@
 package keeper
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"fmt"
 
 	errorsmod "cosmossdk.io/errors"
 	"github.com/cosmos/cosmos-sdk/baseapp"
@@ -14,6 +11,7 @@ import (
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/gogoproto/protoc-gen-gogo/descriptor"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	permexported "github.com/axelarnetwork/axelar-core/x/permission/exported"
 	"github.com/axelarnetwork/axelar-core/x/reward/types"
 )
@@ -46,9 +44,8 @@ func (s msgServer) RefundMsg(c context.Context, req *types.RefundMsgRequest) (*t
 		return nil, errorsmod.Wrapf(sdkerrors.ErrUnknownRequest, "invalid inner message")
 	}
 
-	err := s.validateSigners(req.Sender, msg)
-	if err != nil {
-		return nil, sdkerrors.ErrInvalidRequest.Wrap(err.Error())
+	if err := utils.RequireSameSigner(s.cdc, req, []sdk.Msg{msg}); err != nil {
+		return nil, err
 	}
 
 	// Make sure the inner Msg has the same permission_role.
@@ -98,28 +95,6 @@ func requireMatchingRole(outerMsg, innerMsg sdk.Msg) error {
 		return errorsmod.Wrapf(sdkerrors.ErrUnauthorized,
 			"inner message %T has permission_role %s; wrapping %T requires permission_role %s",
 			innerMsg, innerRole, outerMsg, outerRole)
-	}
-	return nil
-}
-
-func (s msgServer) validateSigners(signer string, innerMsg sdk.Msg) error {
-	signers, _, err := s.cdc.GetMsgV1Signers(innerMsg)
-	if err != nil {
-		return err
-	}
-
-	if len(signers) != 1 {
-		return fmt.Errorf("invalid number of signers for inner message")
-	}
-
-	addr, err := sdk.AccAddressFromBech32(signer)
-	if err != nil {
-		return err
-	}
-
-	if !bytes.Equal(addr, signers[0]) {
-		return errors.New("signers mismatch")
-
 	}
 	return nil
 }

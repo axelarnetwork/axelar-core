@@ -47,7 +47,7 @@ func TestEmergencyPause_WasmDispatchedMessagesAreRejected(t *testing.T) {
 		wasmkeeper.MessageHandlerFunc(func(sdk.Context, sdk.AccAddress, string, wasmvmtypes.CosmosMsg) ([]sdk.Event, [][]byte, [][]*codectypes.Any, error) {
 			dispatched++
 			return nil, nil, nil, nil
-		}))
+		}), encCfg.Codec)
 
 	contract := rand.AccAddr()
 	bankSend := wasmvmtypes.CosmosMsg{Bank: &wasmvmtypes.BankMsg{Send: &wasmvmtypes.SendMsg{

@@ -84,7 +84,7 @@ func TestBatching(t *testing.T) {
 				batchRequest = types.NewBatchRequest(sender, innerMessages)
 			}).Then("should revert", func(t *testing.T) {
 				_, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
-				assert.ErrorContains(t, err, "message signer mismatch")
+				assert.ErrorContains(t, err, "signers mismatch")
 			}),
 
 			withBatchRequest().
