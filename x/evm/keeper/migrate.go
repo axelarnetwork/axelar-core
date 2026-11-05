@@ -22,6 +22,7 @@ var commandBatchSizeLimitSeed = map[string]uint32{
 	"linea":    45000, // 60 KiB per-tx limit
 	"filecoin": 49000, // 64 KiB per-tx limit
 	"arbitrum": 80000, // 95 KiB per-tx limit
+	"scroll":   99000, // 114 KiB per-tx limit
 }
 
 // commandBatchSizeLimitFor resolves the seed budget for a registered chain name.
