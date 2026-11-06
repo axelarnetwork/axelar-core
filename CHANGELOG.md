@@ -1,5 +1,33 @@
 # Changelog
 
+## [v1.6.1](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.1)
+
+### State Machine Breaking
+
+* [#2441](https://github.com/axelarnetwork/axelar-core/pull/2441) Bump Go to 1.26.10, go-ethereum to v1.17.0, and dependencies (including klauspost/compress v1.18.7, filippo.io/edwards25519 v1.1.1 and aws-sdk-go-v2/service/s3 v1.97.3)
+* [#2425](https://github.com/axelarnetwork/axelar-core/pull/2425) Bump wasmd to v0.60.9 and wasmvm to v2.3.5
+* [#2437](https://github.com/axelarnetwork/axelar-core/pull/2437) Bump the cosmos-sdk fork
+* [#2440](https://github.com/axelarnetwork/axelar-core/pull/2440) Add an emergency pause that rejects every transaction outside a per-level allowlist, and an emergency halt that stops all nodes at the next block. Overridable if 2/3 of the validators run with `--unsafe-skip-halt-pause`
+* [#2444](https://github.com/axelarnetwork/axelar-core/pull/2444) Raise the nexus and per-chain evm `end_blocker_limit` to 300 in the v1.6 upgrade handler
+* [#2443](https://github.com/axelarnetwork/axelar-core/pull/2443) Bound message wrapping to one level and bind every wrapped message to its wrapper's signer, skipping the bytes-only wrapper checks on recheck
+* [#2430](https://github.com/axelarnetwork/axelar-core/pull/2430) Reject transactions whose `TxRaw` encoding repeats `body_bytes` or `auth_info_bytes`
+* [#2432](https://github.com/axelarnetwork/axelar-core/pull/2432) Bound each EVM command batch by encoded size as well as gas. The bound is a per-chain governance parameter (`commandBatchSizeLimit`)
+* [#2391](https://github.com/axelarnetwork/axelar-core/pull/2391) Increase gas for `ConfirmGatewayTxs`, cap events per vote at 75, and charge the shared setup cost once per tx ID
+* [#2431](https://github.com/axelarnetwork/axelar-core/pull/2431) Reject `RetryFailedMessage` while more than 30 messages are still waiting to be routed, and `RetryFailedEvent` while more than 30 events are still waiting to be processed on that chain
+* [#2417](https://github.com/axelarnetwork/axelar-core/pull/2417) Reject a signature that another participant of the same signing session already submitted
+* [#2426](https://github.com/axelarnetwork/axelar-core/pull/2426) Call the module's `HandleFailed` whenever a signing session cannot be completed, including when `HandleCompleted` errors or panics, so modules relying on a completed-or-failed callback are always notified
+* [#2390](https://github.com/axelarnetwork/axelar-core/pull/2390) Only allow deposits into the distribution community pool and validator rewards pools in denominations that can pay fees
+* [#2402](https://github.com/axelarnetwork/axelar-core/pull/2402) Require the IBC path passed to `AddCosmosBasedChain` to name a channel on the `transfer` port that already exists and is open
+
+### Features
+
+* [#2433](https://github.com/axelarnetwork/axelar-core/pull/2433) Add a `confirmation_if_ahead` value for the `vald` EVM `finality_override`
+
+### Improvements
+
+* [#2429](https://github.com/axelarnetwork/axelar-core/pull/2429) Lower vald's default `max_batch_size` from 250 to 150
+* [#2435](https://github.com/axelarnetwork/axelar-core/pull/2435) Only render block messages in `LogMsgDecorator` when debug logging is enabled
+
 ## [v1.6.0](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.0)
 
 Pre-release for the v1.6 upgrade. Not intended for network deployment; use v1.6.1 or later.
