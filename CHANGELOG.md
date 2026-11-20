@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.6.2](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.2)
+
+### State Machine Breaking
+
+* [#2451](https://github.com/axelarnetwork/axelar-core/pull/2451) Bump wasmd to v0.60.11-rc.4 and wasmvm to v2.3.7-rc.4 for a CosmWasm security fix. Dynamically linked binaries need the patched libwasmvm v2.3.7-rc.4 shipped with this release; nodes with an older libwasmvm refuse to start
+* [#2450](https://github.com/axelarnetwork/axelar-core/pull/2450) Allow an authz `MsgExec` to wrap `StartKeygenRequest` and `CreateTransferOperatorshipRequest`, so a chain management account can delegate key rotation to another key. The granter must still hold `ROLE_CHAIN_MANAGEMENT`
+
 ## [v1.6.1](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.1)
 
 ### State Machine Breaking
