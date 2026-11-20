@@ -28,6 +28,12 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Give Go access to the private CosmWasm hotfix modules
+        uses: ./.github/actions/private-wasm-modules
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
       - name: Get Bytecode Version
         id: bytecode_version
         run: echo ::set-output name=VERSION::$(cat contract-version.json | jq -r '.gateway')

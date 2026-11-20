@@ -16,7 +16,7 @@ require (
 	cosmossdk.io/x/upgrade v0.2.0
 	github.com/BurntSushi/toml v1.5.0
 	github.com/CosmWasm/wasmd v0.60.9
-	github.com/CosmWasm/wasmvm/v2 v2.3.5
+	github.com/CosmWasm/wasmvm/v2 v2.3.7-rc.4
 	github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06
 	github.com/axelarnetwork/utils v0.0.0-20251121135440-7d92b8abb3a7
 	github.com/btcsuite/btcd/btcec/v2 v2.3.5
@@ -300,3 +300,9 @@ replace github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.2021
 replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef
 
 replace github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548
+
+// confidential security hotfix for CosmWasm (private until 2026-12-01)
+replace (
+	github.com/CosmWasm/wasmd => github.com/axelarnetwork/wasmd-private v0.60.11-rc.4
+	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4
+)
