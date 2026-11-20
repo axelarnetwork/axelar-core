@@ -17,6 +17,7 @@ import (
 	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
 	axelarnet "github.com/axelarnetwork/axelar-core/x/axelarnet/types"
 	evm "github.com/axelarnetwork/axelar-core/x/evm/types"
+	multisig "github.com/axelarnetwork/axelar-core/x/multisig/types"
 	"github.com/axelarnetwork/axelar-core/x/permission/exported"
 	"github.com/axelarnetwork/utils/slices"
 	. "github.com/axelarnetwork/utils/test"
@@ -170,6 +171,53 @@ func TestAuthzMsgExecRejectsRoleGatedMsgs(t *testing.T) {
 	assert.Error(t, execTx(&evm.CreateDeployTokenRequest{Sender: roleHolder.String()}))
 
 	assert.NoError(t, execTx(&govv1.MsgVote{Voter: grantee.String()}))
+}
+
+func TestAuthzMsgExecAllowsDelegableRoleGatedMsgs(t *testing.T) {
+	encodingConfig := app.MakeEncodingConfig()
+	grantee := rand.AccAddr()
+	roleHolder := rand.AccAddr()
+
+	permission := &mock.PermissionMock{
+		GetRoleFunc: func(_ sdk.Context, addr sdk.AccAddress) exported.Role {
+			if addr.Equals(roleHolder) {
+				return exported.ROLE_CHAIN_MANAGEMENT
+			}
+			return exported.ROLE_UNRESTRICTED
+		},
+	}
+
+	handler := sdk.ChainAnteDecorators(
+		ante.NewBatchDecorator(encodingConfig.Codec),
+		ante.NewAnteHandlerDecorator(
+			ante.ChainMessageAnteDecorators(ante.NewRestrictedTx(permission, encodingConfig.Codec)).ToAnteHandler()),
+	)
+	execTx := func(inners ...sdk.Msg) error {
+		exec := authz.NewMsgExec(grantee, inners)
+		tx := &mock.FeeTxMock{GetMsgsFunc: func() []sdk.Msg { return []sdk.Msg{&exec} }}
+		_, err := handler(sdk.Context{}, tx, false)
+		return err
+	}
+
+	startKeygen := func(sender sdk.AccAddress) sdk.Msg {
+		return &multisig.StartKeygenRequest{Sender: sender.String(), KeyID: "key-1"}
+	}
+	transferOperatorship := func(sender sdk.AccAddress) sdk.Msg {
+		return &evm.CreateTransferOperatorshipRequest{Sender: sender.String(), Chain: "Ethereum", KeyID: "key-1"}
+	}
+
+	for _, msg := range []func(sdk.AccAddress) sdk.Msg{startKeygen, transferOperatorship} {
+		// the granter holds the role: the grantee may execute on its behalf
+		assert.NoError(t, execTx(msg(roleHolder)))
+		// the granter does not hold the role: rejected by RestrictedTx on the inner signer
+		assert.Error(t, execTx(msg(rand.AccAddr())))
+		// the grantee cannot name itself as the inner signer to get around the role check
+		assert.Error(t, execTx(msg(grantee)))
+		// an allowlisted message does not let a gated one through in the same MsgExec, even though the
+		// granter holds the role and RestrictedTx alone would accept it
+		assert.ErrorContains(t, execTx(msg(roleHolder), &evm.CreateDeployTokenRequest{Sender: roleHolder.String()}),
+			"must not wrap role-restricted messages")
+	}
 }
 
 // A MsgExec whose inner message has no extractable signer must be rejected at CheckTx, not
