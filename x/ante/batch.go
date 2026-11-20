@@ -1,6 +1,8 @@
 package ante
 
 import (
+	"slices"
+
 	errorsmod "cosmossdk.io/errors"
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/axelarnetwork/axelar-core/utils"
 	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
+	evmtypes "github.com/axelarnetwork/axelar-core/x/evm/types"
+	multisigtypes "github.com/axelarnetwork/axelar-core/x/multisig/types"
 	permission "github.com/axelarnetwork/axelar-core/x/permission/exported"
 	rewardtypes "github.com/axelarnetwork/axelar-core/x/reward/types"
 )
@@ -25,7 +29,7 @@ func newTxWithUnwrappedMsgs(tx sdk.Tx) (txWithUnwrappedMsgs, error) {
 		return txWithUnwrappedMsgs{}, errorsmod.Wrap(sdkerrors.ErrTxDecode, "tx must be a FeeTx")
 	}
 
-	unpacked, err := unpackMsgs(tx.GetMsgs())
+	unpacked, err := UnwrapMsgs(tx.GetMsgs())
 	if err != nil {
 		return txWithUnwrappedMsgs{}, err
 	}
@@ -69,7 +73,7 @@ func (b BatchDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 	return next(ctx, tx, simulate)
 }
 
-func unpackMsgs(msgs []sdk.Msg) ([]sdk.Msg, error) {
+func UnwrapMsgs(msgs []sdk.Msg) ([]sdk.Msg, error) {
 	var unpackedMsgs []sdk.Msg
 
 	for _, msg := range msgs {
@@ -77,7 +81,7 @@ func unpackMsgs(msgs []sdk.Msg) ([]sdk.Msg, error) {
 
 		switch m := msg.(type) {
 		case *auxiliarytypes.BatchRequest:
-			inner, err := unpackMsgs(m.UnwrapMessages())
+			inner, err := UnwrapMsgs(m.UnwrapMessages())
 			if err != nil {
 				return nil, err
 			}
@@ -205,11 +209,22 @@ func ValidateWrappedMsgSigners(cdc codec.Codec, msgs []sdk.Msg) error {
 	return nil
 }
 
+// authzExecutableRoleGatedMsgs lists the role-gated messages a role holder may delegate through
+// authz.
+var authzExecutableRoleGatedMsgs = []string{
+	sdk.MsgTypeURL(&multisigtypes.StartKeygenRequest{}),
+	sdk.MsgTypeURL(&evmtypes.CreateTransferOperatorshipRequest{}),
+}
+
 func containsRoleGatedMsg(msgs []sdk.Msg) (bool, error) {
 	for _, msg := range msgs {
 		role, err := permissionRole(msg)
 		if err != nil {
 			return false, err
+		}
+
+		if slices.Contains(authzExecutableRoleGatedMsgs, sdk.MsgTypeURL(msg)) {
+			continue
 		}
 
 		if role != permission.ROLE_UNSPECIFIED && role != permission.ROLE_UNRESTRICTED {
