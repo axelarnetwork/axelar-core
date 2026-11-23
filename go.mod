@@ -122,6 +122,7 @@ require (
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chzyer/readline v1.5.1 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
 	github.com/cockroachdb/apd/v2 v2.0.2 // indirect
@@ -301,13 +302,11 @@ replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0
 
 // confidential security fixes (private until 2026-12-01), from our private mirrors:
 //   - CosmWasm: wasmd v0.60.11-rc.4 and wasmvm v2.3.7-rc.4
+//   - CometBFT: v0.38.27-rc2 (block time median)
 //   - cosmos-sdk: v0.53.9-rc1 with the axelar patches of our fork on top (branch axelar/v0.53.x)
 replace (
 	github.com/CosmWasm/wasmd => github.com/axelarnetwork/wasmd-private v0.60.11-rc.4
 	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4
+	github.com/cometbft/cometbft => github.com/axelarnetwork/cometbft-private v0.38.27-rc2
 	github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk-private v0.53.9-rc1-axelar.2
 )
-
-// cosmos-sdk v0.53.9-rc1 requires cometbft v0.38.26; stay on v0.38.25, a CometBFT bump goes into a
-// coordinated upgrade of its own.
-replace github.com/cometbft/cometbft => github.com/cometbft/cometbft v0.38.25
