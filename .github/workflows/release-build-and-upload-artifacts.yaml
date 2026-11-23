@@ -35,8 +35,8 @@ jobs:
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
 
-      - name: Give Go access to the private CosmWasm hotfix modules
-        uses: ./.github/actions/private-wasm-modules
+      - name: Give Go access to the private security fix modules
+        uses: ./.github/actions/private-go-modules
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
@@ -61,7 +61,7 @@ jobs:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
 
-      # make stages the private hotfix modules for the Docker build, which needs Go
+      # make stages the private security fix modules for the Docker build, which needs Go
       - name: Setup Golang with cache
         uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
         with:
@@ -153,8 +153,8 @@ jobs:
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
 
-      - name: Give Go access to the private CosmWasm hotfix modules
-        uses: ./.github/actions/private-wasm-modules
+      - name: Give Go access to the private security fix modules
+        uses: ./.github/actions/private-go-modules
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}

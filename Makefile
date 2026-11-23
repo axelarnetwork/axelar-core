@@ -130,7 +130,7 @@ build-binaries-in-docker:  guard-SEMVER stage-private-modules
 debug:  go.sum
 		go build -o ./bin/axelard -mod=readonly $(BUILD_FLAGS) -gcflags="all=-N -l" ./cmd/axelard
 
-# The Docker builds cannot fetch the private CosmWasm hotfix modules themselves: stage them in .modcache/
+# The Docker builds cannot fetch the private security fix modules themselves: stage them in .modcache/
 .PHONY: stage-private-modules
 stage-private-modules:
 	./scripts/stage-private-modules.sh
