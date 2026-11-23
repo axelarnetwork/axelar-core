@@ -117,6 +117,7 @@ func NewMsgTypeBlacklistMessenger() MsgTypeBlacklistMessenger {
 }
 
 func (m MsgTypeBlacklistMessenger) DispatchMsg(_ sdk.Context, _ sdk.AccAddress, _ string, msg wasmvmtypes.CosmosMsg) (events []sdk.Event, data [][]byte, msgResponses [][]*codectypes.Any, err error) {
+	// blocking Any prevents arbitrary calls such as BatchRequest/VoteRequest, whose node-dependent error events could split the app hash
 	if isIBCSendPacketMsg(msg) || isAnyMsg(msg) {
 		return nil, nil, nil, fmt.Errorf("ibc send packet and any messages are not supported")
 	}
