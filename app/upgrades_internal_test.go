@@ -268,6 +268,41 @@ func TestV16UpgradeRunsAfterEVMMigration(t *testing.T) {
 	}
 }
 
+// TestV162UpgradeEntry guards the v1.6.2 upgrade entry: it must not change any
+// stores, runs the default handler, and both v1.6 and v1.6.2 stay registered,
+// so mainnet upgrades from v1.5 with v1.6 and the testnets switch with v1.6.2.
+func TestV162UpgradeEntry(t *testing.T) {
+	var v162 *chainUpgrade
+	for i := range chainUpgrades {
+		if chainUpgrades[i].name == "v1.6.2" {
+			v162 = &chainUpgrades[i]
+		}
+	}
+	require.NotNil(t, v162, "v1.6.2 must be in the upgrade registry")
+
+	assert.Empty(t, v162.storeUpgrades.Added)
+	assert.Empty(t, v162.storeUpgrades.Deleted)
+	assert.Empty(t, v162.storeUpgrades.Renamed)
+	assert.Nil(t, v162.createHandler)
+
+	WasmEnabled, IBCWasmHooksEnabled = "true", "false"
+	t.Cleanup(func() { funcs.MustNoErr(os.RemoveAll("wasm")) })
+
+	axelarApp := NewAxelarApp(
+		log.NewTestLogger(t),
+		dbm.NewMemDB(),
+		nil,
+		true,
+		MakeEncodingConfig(),
+		simtestutil.EmptyAppOptions{},
+		[]wasm.Option{},
+	)
+
+	upgradeKeeper := GetKeeper[upgradekeeper.Keeper](axelarApp.Keepers)
+	assert.True(t, upgradeKeeper.HasHandler("v1.6"))
+	assert.True(t, upgradeKeeper.HasHandler("v1.6.2"))
+}
+
 // TestRelease162EnabledOnLegacyChains guards the switch to deterministic batch and vote responses: the testnets that
 // ran v1.6 with v1.6.0/v1.6.1 keep the legacy responses until they execute the v1.6.2 upgrade, every other chain
 // (mainnet upgrades straight to v1.6.2 through v1.6) always gets deterministic responses. Release162Enabled reads the real
