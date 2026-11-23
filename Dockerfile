@@ -31,10 +31,10 @@ WORKDIR axelar
 
 COPY ./go.mod .
 COPY ./go.sum .
-# wasmd, wasmvm and cosmos-sdk are replaced by private security fix modules that the image cannot fetch:
+# wasmd, wasmvm, cometbft and cosmos-sdk are replaced by private security fix modules that the image cannot fetch:
 # they are staged into .modcache/ before the build (make stage-private-modules)
 COPY .modcache/ /modcache/
-ENV GOPRIVATE=github.com/axelarnetwork/wasmd-private,github.com/axelarnetwork/wasmvm-private,github.com/axelarnetwork/cosmos-sdk-private
+ENV GOPRIVATE=github.com/axelarnetwork/wasmd-private,github.com/axelarnetwork/wasmvm-private,github.com/axelarnetwork/cometbft-private,github.com/axelarnetwork/cosmos-sdk-private
 ENV GOPROXY=file:///modcache,https://proxy.golang.org,direct
 ENV GONOPROXY=none
 RUN go mod download
