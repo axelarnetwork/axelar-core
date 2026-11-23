@@ -71,7 +71,7 @@ func (s msgServer) RefundMsg(c context.Context, req *types.RefundMsgRequest) (*t
 
 	ctx.EventManager().EmitEvents(result.GetEvents())
 
-	return &types.RefundMsgResponse{Data: result.Data, Log: result.Log}, nil
+	return &types.RefundMsgResponse{Data: result.Data}, nil
 }
 
 func (s msgServer) routeInnerMsg(ctx sdk.Context, msg sdk.Msg) (*sdk.Result, error) {

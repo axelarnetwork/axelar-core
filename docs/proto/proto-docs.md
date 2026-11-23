@@ -581,6 +581,7 @@
   
 - [axelar/vote/v1beta1/events.proto](#axelar/vote/v1beta1/events.proto)
     - [Voted](#axelar.vote.v1beta1.Voted)
+    - [VoteHandlerFailed](#axelar.vote.v1beta1.VoteHandlerFailed)
   
 - [axelar/vote/v1beta1/params.proto](#axelar/vote/v1beta1/params.proto)
     - [Params](#axelar.vote.v1beta1.Params)
@@ -8485,6 +8486,25 @@ Query defines the gRPC querier service.
 | `poll` | [string](#string) |  |  |
 | `voter` | [string](#string) |  |  |
 | `state` | [string](#string) |  |  |
+
+
+
+
+
+<a name="axelar.vote.v1beta1.VoteHandlerFailed"></a>
+
+### VoteHandlerFailed
+VoteHandlerFailed is emitted when a poll completes but its module's vote
+handler fails to handle the result. The error text is only emitted here: it
+can differ between nodes, so it must stay out of the hashed vote response.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `module` | [string](#string) |  |  |
+| `poll` | [string](#string) |  |  |
+| `error` | [string](#string) |  |  |
+
 
 
 

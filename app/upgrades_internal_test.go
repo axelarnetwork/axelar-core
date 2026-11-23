@@ -1,17 +1,20 @@
 package app
 
 import (
+	"encoding/binary"
 	"os"
 	"testing"
 
 	"cosmossdk.io/log"
 	"cosmossdk.io/store/prefix"
+	storetypes "cosmossdk.io/store/types"
 	upgradekeeper "cosmossdk.io/x/upgrade/keeper"
 	upgradetypes "cosmossdk.io/x/upgrade/types"
 	"github.com/CosmWasm/wasmd/x/wasm"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	dbm "github.com/cosmos/cosmos-db"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	authzkeeper "github.com/cosmos/cosmos-sdk/x/authz/keeper"
 	paramstypes "github.com/cosmos/cosmos-sdk/x/params/types"
@@ -20,6 +23,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/key"
 	evmKeeper "github.com/axelarnetwork/axelar-core/x/evm/keeper"
 	evmTypes "github.com/axelarnetwork/axelar-core/x/evm/types"
@@ -262,4 +266,64 @@ func TestV16UpgradeRunsAfterEVMMigration(t *testing.T) {
 		assert.EqualValues(t, 300, params.EndBlockerLimit, "chain %s", name)
 		assert.Equal(t, expectedBatchSizeLimit[name], params.CommandBatchSizeLimit, "chain %s", name)
 	}
+}
+
+// TestRelease162EnabledOnLegacyChains guards the switch to deterministic batch and vote responses: the testnets that
+// ran v1.6 with v1.6.0/v1.6.1 keep the legacy responses until they execute the v1.6.2 upgrade, every other chain
+// (mainnet upgrades straight to v1.6.2 through v1.6) always gets deterministic responses. Release162Enabled reads the real
+// upgrade store here, without charging gas to the transaction. The v1.6.2 upgrade entry itself is covered by
+// TestV162UpgradeEntry.
+func TestRelease162EnabledOnLegacyChains(t *testing.T) {
+	// the chains that ran v1.6 with v1.6.0/v1.6.1, and the height they ran it at
+	legacyChains := []struct {
+		ChainID       string
+		UpgradeHeight int64
+	}{
+		{ChainID: "axelar-testnet-lisbon-3", UpgradeHeight: 39_980_700},
+		{ChainID: "devnet-amplifier", UpgradeHeight: 31_928_475},
+	}
+
+	// wasm is irrelevant here, and with it enabled every app would lock the same wasm directory
+	wasmEnabled, ibcWasmHooksEnabled := WasmEnabled, IBCWasmHooksEnabled
+	t.Cleanup(func() { WasmEnabled, IBCWasmHooksEnabled = wasmEnabled, ibcWasmHooksEnabled })
+	WasmEnabled, IBCWasmHooksEnabled = "false", "false"
+
+	newApp := func() *AxelarApp {
+		return NewAxelarApp(log.NewTestLogger(t), dbm.NewMemDB(), nil, true, MakeEncodingConfig(), simtestutil.EmptyAppOptions{}, []wasm.Option{})
+	}
+	// writes a done record the same way x/upgrade does when it executes a plan
+	setDone := func(app *AxelarApp, ctx sdk.Context, name string, height int64) {
+		k := make([]byte, 9+len(name))
+		k[0] = upgradetypes.DoneByte
+		binary.BigEndian.PutUint64(k[1:9], uint64(height))
+		copy(k[9:], name)
+		ctx.KVStore(app.Keys[upgradetypes.StoreKey]).Set(k, []byte{1})
+	}
+
+	for _, chain := range legacyChains {
+		t.Run(chain.ChainID+" keeps legacy responses until v1.6.2", func(t *testing.T) {
+			app := newApp()
+			upgradeK := GetKeeper[upgradekeeper.Keeper](app.Keepers)
+			ctx := app.NewUncachedContext(false, cmtproto.Header{ChainID: chain.ChainID}).WithGasMeter(storetypes.NewGasMeter(1_000_000))
+			setDone(app, ctx, "v1.5", chain.UpgradeHeight-1000)
+			setDone(app, ctx, "v1.6", chain.UpgradeHeight)
+			gasBefore := ctx.GasMeter().GasConsumed()
+
+			assert.False(t, utils.Release162Enabled(ctx, upgradeK))
+			assert.Equal(t, gasBefore, ctx.GasMeter().GasConsumed(), "the check must not charge gas to the tx")
+
+			setDone(app, ctx, "v1.6.2", chain.UpgradeHeight+500_000)
+			assert.True(t, utils.Release162Enabled(ctx, upgradeK))
+		})
+	}
+
+	t.Run("mainnet gets deterministic responses even if its v1.6 ran at a listed height", func(t *testing.T) {
+		app := newApp()
+		upgradeK := GetKeeper[upgradekeeper.Keeper](app.Keepers)
+		ctx := app.NewUncachedContext(false, cmtproto.Header{ChainID: "axelar-dojo-1"})
+		for _, chain := range legacyChains {
+			setDone(app, ctx, "v1.6", chain.UpgradeHeight)
+			assert.True(t, utils.Release162Enabled(ctx, upgradeK))
+		}
+	})
 }

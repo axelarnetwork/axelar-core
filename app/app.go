@@ -519,6 +519,8 @@ func initAppModules(keepers *KeeperCache, keys map[string]*store.KVStoreKey, bAp
 
 	distrAppModule := distr.NewAppModule(appCodec, *GetKeeper[distrkeeper.Keeper](keepers), GetKeeper[authkeeper.AccountKeeper](keepers), GetKeeper[bankkeeper.BaseKeeper](keepers), GetKeeper[stakingkeeper.Keeper](keepers), funcs.MustOk(paramsKeeper.GetSubspace(distrtypes.ModuleName)))
 
+	upgradeK := GetKeeper[upgradekeeper.Keeper](keepers)
+
 	appModules := []module.AppModule{
 		genutil.NewAppModule(GetKeeper[authkeeper.AccountKeeper](keepers), GetKeeper[stakingkeeper.Keeper](keepers), bApp, encodingConfig.TxConfig),
 		auth.NewAppModule(appCodec, *GetKeeper[authkeeper.AccountKeeper](keepers), nil, funcs.MustOk(paramsKeeper.GetSubspace(authtypes.ModuleName))),
@@ -585,7 +587,7 @@ func initAppModules(keepers *KeeperCache, keys map[string]*store.KVStoreKey, bAp
 			GetKeeper[nexusKeeper.Keeper](keepers),
 		),
 		tss.NewAppModule(),
-		vote.NewAppModule(*GetKeeper[voteKeeper.Keeper](keepers)),
+		vote.NewAppModule(*GetKeeper[voteKeeper.Keeper](keepers), upgradeK),
 		nexus.NewAppModule(
 			*GetKeeper[nexusKeeper.Keeper](keepers),
 			GetKeeper[snapKeeper.Keeper](keepers),
@@ -621,7 +623,7 @@ func initAppModules(keepers *KeeperCache, keys map[string]*store.KVStoreKey, bAp
 		),
 		permission.NewAppModule(*GetKeeper[permissionKeeper.Keeper](keepers), GetKeeper[upgradekeeper.Keeper](keepers)),
 		feepolicy.NewAppModule(*GetKeeper[feepolicyKeeper.Keeper](keepers)),
-		auxiliary.NewAppModule(encodingConfig.Codec, bApp.MsgServiceRouter()),
+		auxiliary.NewAppModule(encodingConfig.Codec, bApp.MsgServiceRouter(), upgradeK),
 	)
 	return appModules
 }

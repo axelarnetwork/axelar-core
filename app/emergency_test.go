@@ -512,7 +512,19 @@ func TestEmergencyPause_NestedMessagesAreRejected(t *testing.T) {
 		var batchRes auxiliarytypes.BatchResponse
 		require.NoError(t, c.encCfg.Codec.Unmarshal(res.MsgResponses[0].Value, &batchRes))
 		require.Len(t, batchRes.Responses, 1)
-		assert.Contains(t, batchRes.Responses[0].GetErr(), "chain is paused")
+		assert.Equal(t, fmt.Sprintf("codespace: %s, code: %d", permissiontypes.ErrChainPaused.Codespace(), permissiontypes.ErrChainPaused.ABCICode()),
+			batchRes.Responses[0].GetErr())
+
+		var failed *auxiliarytypes.BatchedMessageFailed
+		for _, e := range res.GetEvents() {
+			if msg, err := sdk.ParseTypedEvent(abci.Event(e)); err == nil {
+				if f, ok := msg.(*auxiliarytypes.BatchedMessageFailed); ok {
+					failed = f
+				}
+			}
+		}
+		require.NotNil(t, failed)
+		assert.Contains(t, failed.Error, "chain is paused")
 		assert.True(t, c.balance(recipient).IsZero())
 	})
 

@@ -7,7 +7,9 @@ import (
 
 	bam "github.com/cosmos/cosmos-sdk/baseapp"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
 	appParams "github.com/axelarnetwork/axelar-core/app/params"
@@ -47,7 +49,7 @@ func TestBatching(t *testing.T) {
 			return votetypes.NewVoteRequest(sender, vote.PollID(rand.PosI64()), evmTypes.NewVoteEvents(nexus.ChainName(rand.NormalizedStr(3))))
 		}, int(rand2.I64Between(2, 10)))
 
-		msgServer = keeper.NewMsgServer(msgServiceRouter, encCfg.Codec)
+		msgServer = keeper.NewMsgServer(msgServiceRouter, encCfg.Codec, fakeUpgradeKeeper{})
 	})
 
 	withBatchRequest := func() GivenStatement {
@@ -60,6 +62,20 @@ func TestBatching(t *testing.T) {
 	failedHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		messagehandlerCalled = true
 		return &sdk.Result{}, fmt.Errorf("failed to execute message")
+	}
+
+	nonDeterministicFailedHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		messagehandlerCalled = true
+		return &sdk.Result{}, sdkerrors.ErrInvalidRequest.Wrapf("got %p", new(int))
+	}
+
+	// the event holds the address of a fresh allocation, so it differs between executions
+	nonDeterministicEventHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		messagehandlerCalled = true
+		sdk.UnwrapSDKContext(ctx).EventManager().EmitEvents(sdk.Events{
+			sdk.NewEvent("executed", sdk.NewAttribute("ack_error", fmt.Sprintf("got %p", new(int)))),
+		})
+		return &votetypes.VoteResponse{}, nil
 	}
 
 	succeededHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
@@ -90,9 +106,14 @@ func TestBatching(t *testing.T) {
 			withBatchRequest().
 				When("handler is not registered", func() {}).
 				Then("should not revert batch message", func(t *testing.T) {
-					_, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+					res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
 					assert.NoError(t, err)
 					assert.False(t, messagehandlerCalled)
+
+					assert.Len(t, res.Responses, len(innerMessages))
+					for _, r := range res.Responses {
+						assert.Equal(t, "codespace: sdk, code: 6", r.GetErr())
+					}
 
 					events := ctx.EventManager().Events()
 					failedMessageEvent := types.BatchedMessageFailed{}
@@ -122,6 +143,68 @@ func TestBatching(t *testing.T) {
 				}),
 
 			withBatchRequest().
+				When("messages fail with an error whose text differs on every execution", func() {
+					registerTestService(msgServiceRouter, nonDeterministicFailedHandler)
+				}).
+				Then("should only put the error code into the response", func(t *testing.T) {
+					batch := func() []byte {
+						ctx := rand2.Context(fake.NewMultiStore(), t)
+						res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+						assert.NoError(t, err)
+
+						for _, r := range res.Responses {
+							assert.Equal(t, "codespace: sdk, code: 18", r.GetErr())
+						}
+
+						// the full error text is still available off the consensus path
+						events := ctx.EventManager().Events()
+						assert.Len(t, events, len(innerMessages))
+						for _, event := range events {
+							assert.Contains(t, eventAttribute(event, "error"), "execution failed: got 0x")
+							assert.Contains(t, eventAttribute(event, "error"), "invalid request")
+						}
+
+						bz, err := res.Marshal()
+						assert.NoError(t, err)
+						return bz
+					}
+
+					assert.Equal(t, batch(), batch())
+				}),
+
+			withBatchRequest().
+				When("messages succeed with events whose content differs on every execution", func() {
+					registerTestService(msgServiceRouter, nonDeterministicEventHandler)
+				}).
+				Then("should keep the events out of the response", func(t *testing.T) {
+					batch := func() []byte {
+						ctx := rand2.Context(fake.NewMultiStore(), t)
+						res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+						assert.NoError(t, err)
+
+						for _, r := range res.Responses {
+							assert.NotNil(t, r.GetResult())
+							assert.Empty(t, r.GetResult().Events)
+							assert.Len(t, r.GetResult().MsgResponses, 1)
+						}
+
+						// the events still reach the tx events, off the consensus path
+						events := ctx.EventManager().Events()
+						assert.Len(t, events, len(innerMessages))
+						for _, event := range events {
+							assert.Equal(t, "executed", event.Type)
+							assert.Contains(t, eventAttribute(event, "ack_error"), "got 0x")
+						}
+
+						bz, err := res.Marshal()
+						assert.NoError(t, err)
+						return bz
+					}
+
+					assert.Equal(t, batch(), batch())
+				}),
+
+			withBatchRequest().
 				When("executed can fail message", func() {
 					registerTestService(msgServiceRouter, succeededHandler)
 				}).
@@ -137,6 +220,72 @@ func TestBatching(t *testing.T) {
 				}),
 		).
 		Run(t)
+}
+
+// TestBatching_LegacyResponses pins the responses of chains that ran a release before deterministic responses: they
+// must stay byte for byte what that release wrote, so every later binary can still replay their blocks
+func TestBatching_LegacyResponses(t *testing.T) {
+	encCfg := appParams.MakeEncodingConfig()
+	sender := rand.AccAddr()
+	batch := types.NewBatchRequest(sender, []sdk.Msg{
+		votetypes.NewVoteRequest(sender, vote.PollID(rand.PosI64()), evmTypes.NewVoteEvents(nexus.ChainName(rand.NormalizedStr(3)))),
+	})
+	runBatch := func(t *testing.T, router *bam.MsgServiceRouter) *types.BatchResponse {
+		server := keeper.NewMsgServer(router, encCfg.Codec, legacyUpgrades)
+		res, err := server.Batch(sdk.WrapSDKContext(rand2.Context(fake.NewMultiStore(), t).WithChainID(legacyChainID)), batch)
+		require.NoError(t, err)
+		require.Len(t, res.Responses, 1)
+		return res
+	}
+
+	t.Run("a failed message keeps its full error text", func(t *testing.T) {
+		router := bam.NewMsgServiceRouter()
+		registerTestService(router, func(context.Context, interface{}) (interface{}, error) {
+			return &sdk.Result{}, sdkerrors.ErrInvalidRequest.Wrapf("got %p", new(int))
+		})
+
+		res := runBatch(t, router)
+		assert.Regexp(t, `^execution failed: got 0x[0-9a-f]+: invalid request$`, res.Responses[0].GetErr())
+	})
+
+	t.Run("a successful message keeps its events in the response", func(t *testing.T) {
+		router := bam.NewMsgServiceRouter()
+		registerTestService(router, func(ctx context.Context, _ interface{}) (interface{}, error) {
+			sdk.UnwrapSDKContext(ctx).EventManager().EmitEvents(sdk.Events{sdk.NewEvent("executed")})
+			return &votetypes.VoteResponse{}, nil
+		})
+
+		res := runBatch(t, router)
+		require.NotNil(t, res.Responses[0].GetResult())
+		require.Len(t, res.Responses[0].GetResult().Events, 1)
+		assert.Equal(t, "executed", res.Responses[0].GetResult().Events[0].Type)
+	})
+
+	t.Run("a message without a handler keeps the legacy error text", func(t *testing.T) {
+		res := runBatch(t, bam.NewMsgServiceRouter())
+		assert.Equal(t, "unrecognized message type: /axelar.vote.v1beta1.VoteRequest", res.Responses[0].GetErr())
+	})
+}
+
+// fakeUpgradeKeeper returns the given done upgrade heights
+type fakeUpgradeKeeper map[string]int64
+
+func (f fakeUpgradeKeeper) GetDoneHeight(_ context.Context, name string) (int64, error) {
+	return f[name], nil
+}
+
+// legacyChainID ran the v1.6 upgrade with v1.6.0/v1.6.1 and has not executed v1.6.2, so it keeps the legacy responses
+const legacyChainID = "devnet-amplifier"
+
+var legacyUpgrades = fakeUpgradeKeeper{"v1.6": 31_928_475}
+
+func eventAttribute(event sdk.Event, key string) string {
+	for _, attr := range event.Attributes {
+		if attr.Key == key {
+			return attr.Value
+		}
+	}
+	return ""
 }
 
 func registerTestService(msgServiceRouter *bam.MsgServiceRouter, msgHandler func(ctx context.Context, req interface{}) (interface{}, error)) {
