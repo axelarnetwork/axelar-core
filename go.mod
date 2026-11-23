@@ -20,7 +20,7 @@ require (
 	github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06
 	github.com/axelarnetwork/utils v0.0.0-20251121135440-7d92b8abb3a7
 	github.com/btcsuite/btcd/btcec/v2 v2.3.5
-	github.com/cometbft/cometbft v0.38.25
+	github.com/cometbft/cometbft v0.38.26
 	github.com/cometbft/cometbft-db v0.14.1
 	github.com/cosmos/cosmos-db v1.1.3
 	github.com/cosmos/cosmos-proto v1.0.0-beta.5
@@ -299,10 +299,15 @@ replace github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.2021
 // https://github.com/axelarnetwork/rosetta/compare/release/v0.50.x...axelarnetwork:rosetta:c9ce4236beef4596f3fefb8e7a35c5758ebe38e7
 replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef
 
-replace github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548
-
-// confidential security hotfix for CosmWasm (private until 2026-12-01)
+// confidential security fixes (private until 2026-12-01), from our private mirrors:
+//   - CosmWasm: wasmd v0.60.11-rc.4 and wasmvm v2.3.7-rc.4
+//   - cosmos-sdk: v0.53.9-rc1 with the axelar patches of our fork on top (branch axelar/v0.53.x)
 replace (
 	github.com/CosmWasm/wasmd => github.com/axelarnetwork/wasmd-private v0.60.11-rc.4
 	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4
+	github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk-private v0.53.9-rc1-axelar.2
 )
+
+// cosmos-sdk v0.53.9-rc1 requires cometbft v0.38.26; stay on v0.38.25, a CometBFT bump goes into a
+// coordinated upgrade of its own.
+replace github.com/cometbft/cometbft => github.com/cometbft/cometbft v0.38.25
