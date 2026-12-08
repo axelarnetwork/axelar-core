@@ -15,16 +15,16 @@ require (
 	cosmossdk.io/x/tx v0.14.0
 	cosmossdk.io/x/upgrade v0.2.0
 	github.com/BurntSushi/toml v1.5.0
-	github.com/CosmWasm/wasmd v0.60.9
-	github.com/CosmWasm/wasmvm/v2 v2.3.7-rc.4
+	github.com/CosmWasm/wasmd v0.60.11
+	github.com/CosmWasm/wasmvm/v2 v2.3.7
 	github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06
 	github.com/axelarnetwork/utils v0.0.0-20251121135440-7d92b8abb3a7
 	github.com/btcsuite/btcd/btcec/v2 v2.3.5
-	github.com/cometbft/cometbft v0.38.26
+	github.com/cometbft/cometbft v0.38.27
 	github.com/cometbft/cometbft-db v0.14.1
 	github.com/cosmos/cosmos-db v1.1.3
 	github.com/cosmos/cosmos-proto v1.0.0-beta.5
-	github.com/cosmos/cosmos-sdk v0.53.8
+	github.com/cosmos/cosmos-sdk v0.53.9
 	github.com/cosmos/gogoproto v1.7.2
 	github.com/cosmos/ibc-apps/modules/ibc-hooks/v10 v10.0.0
 	github.com/cosmos/ibc-go/v10 v10.7.0
@@ -117,8 +117,8 @@ require (
 	github.com/btcsuite/btcd/chaincfg/chainhash v1.1.0 // indirect
 	github.com/btcsuite/btcutil v1.0.3-0.20201208143702-a53e38424cce // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
-	github.com/bytedance/sonic v1.15.2 // indirect
-	github.com/bytedance/sonic/loader v0.5.1 // indirect
+	github.com/bytedance/sonic v1.15.5 // indirect
+	github.com/bytedance/sonic/loader v0.5.3 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chzyer/readline v1.5.1 // indirect
@@ -300,13 +300,13 @@ replace github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.2021
 // https://github.com/axelarnetwork/rosetta/compare/release/v0.50.x...axelarnetwork:rosetta:c9ce4236beef4596f3fefb8e7a35c5758ebe38e7
 replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef
 
-// confidential security fixes (private until 2026-12-01), from our private mirrors:
-//   - CosmWasm: wasmd v0.60.11-rc.4 and wasmvm v2.3.7-rc.4
-//   - CometBFT: v0.38.27-rc2 (block time median)
+// The December security fixes, at the code of v1.6.2 (built from our private mirrors of the release candidates):
+//   - CometBFT v0.38.27-rc2 (block time median) is commit d8b3e66d9420 of the public cometbft/cometbft (v0.38.x branch)
+//   - wasmvm v2.3.7-rc.4: its libwasmvm (wasmer 7.5.0) is only in our fork; v2.3.7 moves to wasmer 7.6.0
 //   - cosmos-sdk: v0.53.9-rc1 with the axelar patches of our fork on top (branch axelar/v0.53.x)
+// wasmd v0.60.11 (required above) has the same Go code as v0.60.11-rc.4.
 replace (
-	github.com/CosmWasm/wasmd => github.com/axelarnetwork/wasmd-private v0.60.11-rc.4
-	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4
-	github.com/cometbft/cometbft => github.com/axelarnetwork/cometbft-private v0.38.27-rc2
-	github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk-private v0.53.9-rc1-axelar.2
+	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm/v2 v2.3.7-rc.4
+	github.com/cometbft/cometbft => github.com/cometbft/cometbft v0.38.27-0.20261123175503-d8b3e66d9420
+	github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.9-rc1-axelar.2
 )

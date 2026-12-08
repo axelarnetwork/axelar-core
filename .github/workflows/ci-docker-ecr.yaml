@@ -35,18 +35,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
 
-      - name: Give Go access to the private security fix modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
-      # make stages the private security fix modules for the Docker build, which needs Go
-      - name: Setup Golang with cache
-        uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
-        with:
-          go-version: 1.26
-
       - uses: nelonoel/branch-name@1ea5c86cb559a8c4e623da7f188496208232e49f # v1.01
 
       - name: fetch tags
