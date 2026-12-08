@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.6.3](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.3)
+
+### Improvements
+
+* [#2459](https://github.com/axelarnetwork/axelar-core/pull/2459) Build on top of public repositories again, instead of the temporary private repositories.
+
 ## [v1.6.2](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.2)
 
 ### State Machine Breaking
