@@ -26,4 +26,3 @@
 .gomodcache/
 .env.local
 .claude/
-/.modcache/

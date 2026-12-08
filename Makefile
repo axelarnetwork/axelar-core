@@ -118,7 +118,7 @@ build-binaries-multiarch: go.sum
 		GOOS=${OS} GOARCH=${ARCH} go build -o ./bin/axelard -mod=readonly $(BUILD_FLAGS) ./cmd/axelard
 
 .PHONY: build-binaries-in-docker
-build-binaries-in-docker:  guard-SEMVER stage-private-modules
+build-binaries-in-docker:  guard-SEMVER
 	DOCKER_BUILDKIT=1 docker build \
 		--build-arg SEMVER=${SEMVER} \
 		-t axelar/core:binaries \
@@ -130,14 +130,9 @@ build-binaries-in-docker:  guard-SEMVER stage-private-modules
 debug:  go.sum
 		go build -o ./bin/axelard -mod=readonly $(BUILD_FLAGS) -gcflags="all=-N -l" ./cmd/axelard
 
-# The Docker builds cannot fetch the private security fix modules themselves: stage them in .modcache/
-.PHONY: stage-private-modules
-stage-private-modules:
-	./scripts/stage-private-modules.sh
-
 # Build a release image
 .PHONY: docker-image
-docker-image: stage-private-modules
+docker-image:
 	@DOCKER_BUILDKIT=1 docker build \
 		--build-arg WASM="${WASM}" \
 		--build-arg IBC_WASM_HOOKS="${IBC_WASM_HOOKS}" \
@@ -146,7 +141,7 @@ docker-image: stage-private-modules
 
 # Build a release image
 .PHONY: docker-image-local-user
-docker-image-local-user:  guard-VERSION guard-GROUP_ID guard-USER_ID stage-private-modules
+docker-image-local-user:  guard-VERSION guard-GROUP_ID guard-USER_ID
 	@DOCKER_BUILDKIT=1 docker build \
 		--build-arg USER_ID=${USER_ID} \
 		--build-arg GROUP_ID=${GROUP_ID} \
@@ -156,7 +151,7 @@ docker-image-local-user:  guard-VERSION guard-GROUP_ID guard-USER_ID stage-priva
 		-t axelarnet/axelar-core:${VERSION}-local .
 
 .PHONY: build-push-docker-images
-build-push-docker-images:  guard-SEMVER stage-private-modules
+build-push-docker-images:  guard-SEMVER
 	@DOCKER_BUILDKIT=1 docker buildx build \
 		--platform ${PLATFORM} \
 		--output "type=image,push=${PUSH_DOCKER_IMAGE}" \
@@ -168,7 +163,7 @@ build-push-docker-images:  guard-SEMVER stage-private-modules
 
 # Build a docker image that is able to run dlv and a debugger can be hooked up to
 .PHONY: docker-image-debug
-docker-image-debug: stage-private-modules
+docker-image-debug:
 	@DOCKER_BUILDKIT=1 docker build --build-arg WASM="${WASM}" --build-arg IBC_WASM_HOOKS="${IBC_WASM_HOOKS}" -t axelar/core-debug -f ./Dockerfile.debug .
 
 # Install all generate prerequisites

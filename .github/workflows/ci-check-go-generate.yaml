@@ -28,12 +28,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Give Go access to the private security fix modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
       - name: Get Bytecode Version
         id: bytecode_version
         run: echo ::set-output name=VERSION::$(cat contract-version.json | jq -r '.gateway')

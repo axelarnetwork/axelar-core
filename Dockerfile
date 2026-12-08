@@ -31,18 +31,12 @@ WORKDIR axelar
 
 COPY ./go.mod .
 COPY ./go.sum .
-# wasmd, wasmvm, cometbft and cosmos-sdk are replaced by private security fix modules that the image cannot fetch:
-# they are staged into .modcache/ before the build (make stage-private-modules)
-COPY .modcache/ /modcache/
-ENV GOPRIVATE=github.com/axelarnetwork/wasmd-private,github.com/axelarnetwork/wasmvm-private,github.com/axelarnetwork/cometbft-private,github.com/axelarnetwork/cosmos-sdk-private
-ENV GOPROXY=file:///modcache,https://proxy.golang.org,direct
-ENV GONOPROXY=none
 RUN go mod download
 
 # Use a compatible libwasmvm
 # Alpine Linux requires static linking against muslc: https://github.com/CosmWasm/wasmd/blob/v0.34.1/INTEGRATION.md#prerequisites
-# The hotfix wasmvm has no public release asset: take the static library from the private module
-# and check it against the checksums published with the hotfix (wasmvm v2.3.7-rc.4)
+# wasmvm v2.3.7-rc.4 (our fork axelarnetwork/wasmvm) has no release assets: take the static library from the module
+# and check it against the checksums published with it
 RUN if [[ "${WASM}" == "true" ]]; then \
     apk add --no-cache xz && \
     unxz -c "$(go list -mod=readonly -m -f '{{.Dir}}' github.com/CosmWasm/wasmvm/v2)/internal/api/libwasmvm_muslc.${ARCH}.a.xz" \
