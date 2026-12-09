@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "recovery_addresses": {
+    "axelar1p8v4sd70qvvg737wthgeuafc7hh20uf5gzn7aa": "axelar1ksdgkxhjctrgxrz6lw232f92fq7sr3hpndrw88",
+    "axelar1udx7a8ujgc6h95qt9cpxdrcu4t5nkz8s60kcpr": "axelar1ksdgkxhjctrgxrz6lw232f92fq7sr3hpndrw88",
+    "axelar19pl7sv85wc6hhrn9rtgu3p96yczdwft5jy8f0f": "axelar1ksdgkxhjctrgxrz6lw232f92fq7sr3hpndrw88"
+  },
+  "fee_payers": [
+    "axelar1j03vl40hflp3vqnww596qt0vxp9arzzwpkyd9t",
+    "axelar14a2cwlzs3xhkaysy6j98yp2c6fgnr8wxccezhn",
+    "axelar1qpwtnpt5fj8fgt9t62ymeunr2hax4f5gxvf48c",
+    "axelar10zqegayvn827uccv6yzrhxwh9sq2h4jp00dkhh",
+    "axelar1wz6rx30vj0t6yr8as4axrd3zjpln8kczamr4th",
+    "axelar16n6yq5e8wz47cywl0ezj22r4xw5yypw7ky0sk6",
+    "axelar10swdqw97ntnv0wz3hmeujgaxhccn3g7gj3e5um",
+    "axelar1v03vs0xrdkqpmz2s0s25092dzckeqdh9wr2qqc"
+  ],
+  "activation_height": 20,
+  "expiry_time": 4102444800,
+  "list_sha256": "8f19e21a25b03af1578aa2676e89cd0cc08d91dad26eb9ecca34027753c3a133",
+  "list_count": 3,
+  "test_values": true
+}

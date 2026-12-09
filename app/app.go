@@ -83,6 +83,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/staking"
 	stakingkeeper "github.com/cosmos/cosmos-sdk/x/staking/keeper"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
+	gogogrpc "github.com/cosmos/gogoproto/grpc"
 	ibchooks "github.com/cosmos/ibc-apps/modules/ibc-hooks/v10"
 	ibchookskeeper "github.com/cosmos/ibc-apps/modules/ibc-hooks/v10/keeper"
 	ibchookstypes "github.com/cosmos/ibc-apps/modules/ibc-hooks/v10/types"
@@ -100,6 +101,7 @@ import (
 	"github.com/spf13/cast"
 
 	axelarParams "github.com/axelarnetwork/axelar-core/app/params"
+	"github.com/axelarnetwork/axelar-core/app/recoverylock"
 	"github.com/axelarnetwork/axelar-core/x/ante"
 	"github.com/axelarnetwork/axelar-core/x/auxiliary"
 	auxiliarytypes "github.com/axelarnetwork/axelar-core/x/auxiliary/types"
@@ -119,6 +121,7 @@ import (
 	multisigKeeper "github.com/axelarnetwork/axelar-core/x/multisig/keeper"
 	multisigTypes "github.com/axelarnetwork/axelar-core/x/multisig/types"
 	"github.com/axelarnetwork/axelar-core/x/nexus"
+	nexusExported "github.com/axelarnetwork/axelar-core/x/nexus/exported"
 	nexusKeeper "github.com/axelarnetwork/axelar-core/x/nexus/keeper"
 	nexusTypes "github.com/axelarnetwork/axelar-core/x/nexus/types"
 	"github.com/axelarnetwork/axelar-core/x/permission"
@@ -196,6 +199,9 @@ type AxelarApp struct {
 	// Keys and Keepers are necessary for the app to interact with the cosmos-sdk and to be able to test the app in isolation without mocks
 	Keepers *KeeperCache
 	Keys    map[string]*store.KVStoreKey
+	// RecoveryLock is nil unless the embedded recovery lock configuration is
+	// enabled.
+	RecoveryLock *recoverylock.Lock
 
 	appCodec codec.Codec
 
@@ -232,9 +238,14 @@ func NewAxelarApp(
 	// set up predefined keepers
 	SetKeeper(keepers, initAccountKeeper(appCodec, keys, moduleAccountPermissions))
 	SetKeeper(keepers, initBankKeeper(logger, appCodec, keys, keepers, moduleAccountPermissions))
-	SetKeeper(keepers, initStakingKeeper(appCodec, keys, keepers))
+	// Select the recovery lock manifest by chain ID.
+	recoveryLock := initRecoveryLock(logger, appCodec, keepers, bApp, moduleAccountPermissions)
+	SetKeeper(keepers, initStakingKeeper(appCodec, keys, keepers, recoveryLock.stakingBank))
 	SetKeeper(keepers, initMintKeeper(appCodec, keys, keepers))
 	SetKeeper(keepers, initDistributionKeeper(appCodec, keys, keepers))
+	if recoveryLock.lock != nil {
+		recoveryLock.lock.SetWithdrawAddrKeeper(GetKeeper[distrkeeper.Keeper](keepers))
+	}
 	SetKeeper(keepers, initSlashingKeeper(appCodec, encodingConfig.Amino, keys, keepers))
 
 	// get skipUpgradeHeights from the app options
@@ -246,7 +257,7 @@ func NewAxelarApp(
 	SetKeeper(keepers, initUpgradeKeeper(appCodec, keys, skipUpgradeHeights, homePath, bApp))
 	SetKeeper(keepers, initEvidenceKeeper(appCodec, keys, keepers))
 	SetKeeper(keepers, initFeegrantKeeper(appCodec, keys, keepers))
-	SetKeeper(keepers, initAuthzKeeper(appCodec, keys, keepers, bApp))
+	SetKeeper(keepers, initAuthzKeeper(appCodec, keys, keepers, recoveryLock.dispatchRouter))
 	SetKeeper(keepers, initIBCKeeper(appCodec, keys, keepers))
 
 	// set up custom axelar keepers
@@ -269,7 +280,7 @@ func NewAxelarApp(
 	// set up ibc/wasm keepers
 	wasmHooks := InitWasmHooks(keys)
 	ics4Wrapper := InitICS4Wrapper(keepers, wasmHooks)
-	SetKeeper(keepers, initIBCTransferKeeper(appCodec, keys, keepers, ics4Wrapper, bApp.MsgServiceRouter()))
+	SetKeeper(keepers, initIBCTransferKeeper(appCodec, keys, keepers, ics4Wrapper, recoveryLock.dispatchRouter))
 
 	SetKeeper(keepers, initAxelarIBCKeeper(keepers))
 
@@ -285,7 +296,13 @@ func NewAxelarApp(
 			panic(fmt.Sprintf("failed to resolve absolute path for new wasm dir %s: %v", wasmDir, err))
 		}
 
-		SetKeeper(keepers, initWasmKeeper(encodingConfig, keys, keepers, bApp, appOpts, wasmOpts, wasmPath))
+		if recoveryLock.lock != nil {
+			wasmOpts = append(wasmOpts, recoveryLock.lock.WasmOptions()...)
+		}
+		SetKeeper(keepers, initWasmKeeper(encodingConfig, keys, keepers, bApp, recoveryLock.dispatchRouter, appOpts, wasmOpts, wasmPath))
+		if recoveryLock.lock != nil {
+			recoveryLock.lock.SetContractQuerier(GetKeeper[wasm.Keeper](keepers))
+		}
 		SetKeeper(keepers, initWasmContractKeeper(keepers))
 
 		// set the contract keeper for the Ics20WasmHooks
@@ -298,7 +315,7 @@ func NewAxelarApp(
 	SetKeeper(keepers, initGovernanceKeeper(appCodec, keys, keepers, bApp.MsgServiceRouter()))
 
 	// set routers
-	GetKeeper[nexusKeeper.Keeper](keepers).SetMessageRouter(initMessageRouter(keepers))
+	GetKeeper[nexusKeeper.Keeper](keepers).SetMessageRouter(initMessageRouter(keepers, recoveryLock.lock))
 	GetKeeper[ibckeeper.Keeper](keepers).SetRouter(initIBCRouter(keepers, initIBCMiddleware(keepers, ics4Wrapper)))
 
 	// light clients are no longer implicit in ibc-go v10; they must be registered
@@ -307,12 +324,15 @@ func NewAxelarApp(
 	GetKeeper[ibckeeper.Keeper](keepers).ClientKeeper.AddRoute(ibctendermint.ModuleName, &tmLightClientModule)
 
 	// register the staking hooks
-	GetKeeper[stakingkeeper.Keeper](keepers).SetHooks(
-		stakingtypes.NewMultiStakingHooks(
-			GetKeeper[distrkeeper.Keeper](keepers).Hooks(),
-			GetKeeper[slashingkeeper.Keeper](keepers).Hooks(),
-		),
-	)
+	stakingHooks := []stakingtypes.StakingHooks{
+		GetKeeper[distrkeeper.Keeper](keepers).Hooks(),
+		GetKeeper[slashingkeeper.Keeper](keepers).Hooks(),
+	}
+	if recoveryLock.lock != nil {
+		// must run before the distribution hooks
+		stakingHooks = append([]stakingtypes.StakingHooks{recoverylock.StakingHooks{L: recoveryLock.lock}}, stakingHooks...)
+	}
+	GetKeeper[stakingkeeper.Keeper](keepers).SetHooks(stakingtypes.NewMultiStakingHooks(stakingHooks...))
 
 	/****  Module Options ****/
 
@@ -343,7 +363,11 @@ func NewAxelarApp(
 
 	bApp.SetCircuitBreaker(permissionKeeper.NewCircuitBreaker(*GetKeeper[permissionKeeper.Keeper](keepers)))
 
-	configurator := module.NewConfigurator(appCodec, bApp.MsgServiceRouter(), bApp.GRPCQueryRouter())
+	var msgRegistrar gogogrpc.Server = bApp.MsgServiceRouter()
+	if recoveryLock.lock != nil {
+		msgRegistrar = recoverylock.MsgRegistrar{Server: msgRegistrar, L: recoveryLock.lock}
+	}
+	configurator := module.NewConfigurator(appCodec, msgRegistrar, bApp.GRPCQueryRouter())
 	mm.RegisterServices(configurator)
 
 	var app = &AxelarApp{
@@ -352,6 +376,7 @@ func NewAxelarApp(
 		interfaceRegistry: encodingConfig.InterfaceRegistry,
 		Keepers:           keepers,
 		Keys:              keys,
+		RecoveryLock:      recoveryLock.lock,
 		mm:                mm,
 	}
 
@@ -371,7 +396,7 @@ func NewAxelarApp(
 	app.SetProcessProposal(GetKeeper[permissionKeeper.Keeper](keepers).ProcessProposalHandler(proposalHandler.ProcessProposalHandler()))
 	app.SetEndBlocker(app.EndBlocker)
 
-	app.SetAnteHandler(initAnteHandlers(encodingConfig, keys, keepers, appOpts))
+	app.SetAnteHandler(initAnteHandlers(encodingConfig, keys, keepers, appOpts, recoveryLock.lock))
 
 	// Register wasm snapshot extension for state-sync compatibility
 	// MUST be done before loading the version
@@ -463,23 +488,29 @@ func initIBCRouter(keepers *KeeperCache, axelarnetModule porttypes.IBCModule) *p
 	return ibcRouter
 }
 
-func initMessageRouter(keepers *KeeperCache) nexusTypes.MessageRouter {
+func initMessageRouter(keepers *KeeperCache, lock *recoverylock.Lock) nexusTypes.MessageRouter {
+	guard := func(route nexusExported.MessageRoute) nexusExported.MessageRoute {
+		if lock == nil {
+			return route
+		}
+		return lock.NexusRoute(route)
+	}
 	messageRouter := nexusTypes.NewMessageRouter().
-		AddRoute(evmTypes.ModuleName, evmKeeper.NewMessageRoute()).
-		AddRoute(axelarnetTypes.ModuleName, axelarnetKeeper.NewMessageRoute(
+		AddRoute(evmTypes.ModuleName, guard(evmKeeper.NewMessageRoute())).
+		AddRoute(axelarnetTypes.ModuleName, guard(axelarnetKeeper.NewMessageRoute(
 			GetKeeper[axelarnetKeeper.IBCKeeper](keepers),
 			GetKeeper[feegrantkeeper.Keeper](keepers),
 			axelarbankkeeper.NewBankKeeper(GetKeeper[bankkeeper.BaseKeeper](keepers)),
 			GetKeeper[nexusKeeper.Keeper](keepers),
 			GetKeeper[stakingkeeper.Keeper](keepers),
-		))
+		)))
 
 	if IsWasmEnabled() {
-		messageRouter.AddRoute(wasm.ModuleName, nexusKeeper.NewMessageRoute(
+		messageRouter.AddRoute(wasm.ModuleName, guard(nexusKeeper.NewMessageRoute(
 			GetKeeper[nexusKeeper.Keeper](keepers),
 			GetKeeper[authkeeper.AccountKeeper](keepers),
 			GetKeeper[wasmkeeper.PermissionedKeeper](keepers),
-		))
+		)))
 	}
 	return messageRouter
 }
@@ -636,7 +667,7 @@ func mustReadWasmConfig(appOpts servertypes.AppOptions) wasmtypes.NodeConfig {
 	return wasmConfig
 }
 
-func initAnteHandlers(encodingConfig axelarParams.EncodingConfig, keys map[string]*store.KVStoreKey, keepers *KeeperCache, appOpts servertypes.AppOptions) sdk.AnteHandler {
+func initAnteHandlers(encodingConfig axelarParams.EncodingConfig, keys map[string]*store.KVStoreKey, keepers *KeeperCache, appOpts servertypes.AppOptions, lock *recoverylock.Lock) sdk.AnteHandler {
 	// The baseAnteHandler handles signature verification and transaction pre-processing
 	baseAnteHandler, err := authAnte.NewAnteHandler(
 		authAnte.HandlerOptions{
@@ -654,9 +685,16 @@ func initAnteHandlers(encodingConfig axelarParams.EncodingConfig, keys map[strin
 	preDecorators := InitCustomAntePreDecorators(keepers)
 	postDecorators := InitCustomAntePostDecorators(encodingConfig, keys, keepers, appOpts)
 
-	anteDecorators := make([]sdk.AnteDecorator, 0, len(preDecorators)+1+len(postDecorators))
+	anteDecorators := make([]sdk.AnteDecorator, 0, len(preDecorators)+2+len(postDecorators))
 	anteDecorators = append(anteDecorators, preDecorators...)
+	if lock != nil {
+		// before fee deduction and signature checks; nil when the lock is disabled
+		anteDecorators = append(anteDecorators, recoverylock.Decorator{L: lock})
+	}
 	anteDecorators = append(anteDecorators, ante.NewAnteHandlerDecorator(baseAnteHandler))
+	if lock != nil {
+		anteDecorators = append(anteDecorators, recoverylock.ContractDecorator{L: lock})
+	}
 	anteDecorators = append(anteDecorators, postDecorators...)
 
 	return sdk.ChainAnteDecorators(anteDecorators...)
