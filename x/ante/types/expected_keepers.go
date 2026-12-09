@@ -12,7 +12,7 @@ import (
 	rewardtypes "github.com/axelarnetwork/axelar-core/x/reward/types"
 )
 
-//go:generate moq -pkg mock -out ./mock/expected_keepers.go . Permission Staking Reward
+//go:generate moq -pkg mock -out ./mock/expected_keepers.go . Permission Staking Reward FeePolicy
 
 // MultiSig provides access to the multisig functionality
 type MultiSig interface {

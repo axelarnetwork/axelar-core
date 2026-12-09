@@ -667,10 +667,10 @@ github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03
 github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg=
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/BurntSushi/xgb v0.0.0-20160522181843-27f122750802/go.mod h1:IVnqGOEym/WlBOVXweHU+Q+/VP0lqqI8lqeDx9IjBqo=
-github.com/CosmWasm/wasmd v0.60.8 h1:kVjaMr/+XGl7KyL1DI5OkeKQb/Qi6RoJk0R6GyCXlhI=
-github.com/CosmWasm/wasmd v0.60.8/go.mod h1:1uPvVzMMA6U1+dPPZiWmiocQAodFtlQyj535153us2s=
-github.com/CosmWasm/wasmvm/v2 v2.3.4 h1:pmWbUcvKk8KUO6S+PuUOuPIKAVTwd7SBFMT0x2/XWSY=
-github.com/CosmWasm/wasmvm/v2 v2.3.4/go.mod h1:RzLlMwFRLaTwPM0DdHFA0m/APT5muKjU6t3ZxCrpXJ0=
+github.com/CosmWasm/wasmd v0.60.9 h1:dZQoMIxvFOOHDtrw68SCgUBN4QeFs5V5Wtlv5KkU7Ss=
+github.com/CosmWasm/wasmd v0.60.9/go.mod h1:UO8AZAQHUCyn5HprE2FNavzdNjK3h7K6N2w0UaFX/L4=
+github.com/CosmWasm/wasmvm/v2 v2.3.5 h1:TSScSAzlQV56/ixhjOmZu5kaENBf8ED1r6gEzpDu62s=
+github.com/CosmWasm/wasmvm/v2 v2.3.5/go.mod h1:RzLlMwFRLaTwPM0DdHFA0m/APT5muKjU6t3ZxCrpXJ0=
 github.com/DATA-DOG/go-sqlmock v1.3.3/go.mod h1:f/Ixk793poVmq4qj/V1dPUg2JEAKC73Q5eFN3EC/SaM=
 github.com/DataDog/datadog-go v3.2.0+incompatible/go.mod h1:LButxg5PwREeZtORoXG3tL4fMGNddJ+vMq1mwgfaqoQ=
 github.com/DataDog/datadog-go v4.8.3+incompatible h1:fNGaYSuObuQb5nzeTQqowRAd9bpDIRRV4/gUtIBjh8Q=
@@ -752,8 +752,8 @@ github.com/aws/aws-sdk-go-v2/service/route53 v1.1.1/go.mod h1:rLiOUrPLW/Er5kRcQ7
 github.com/aws/aws-sdk-go-v2/service/sso v1.1.1/go.mod h1:SuZJxklHxLAXgLTc1iFXbEWkXs7QRTQpCLGaKIprQW0=
 github.com/aws/aws-sdk-go-v2/service/sts v1.1.1/go.mod h1:Wi0EBZwiz/K44YliU0EKxqTCJGUfYTWXrrBwkq736bM=
 github.com/aws/smithy-go v1.1.0/go.mod h1:EzMw8dbp/YJL4A5/sbhGddag+NPT7q084agLbB9LgIw=
-github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20260727171651-58987c2bcde6 h1:2slxfclcikgoHOeex8ITxNTvmS6d6luFhStcgloJmSg=
-github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20260727171651-58987c2bcde6/go.mod h1:b/De6uhCfooGEy4kE5G4C0A+MxK9aPr0nZNMyR+PmY0=
+github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548 h1:raR1T1KTW0DeIVW6PKUgXzlRXmmqHNwTqd6xNOtjI3s=
+github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548/go.mod h1:b/De6uhCfooGEy4kE5G4C0A+MxK9aPr0nZNMyR+PmY0=
 github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef h1:rN32Y7m0/UJiPYgwRUP1ms63X68q+wb76HKDSHirohw=
 github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef/go.mod h1:97R1+QA1t4u4gACmI9uj7rG6QbimaHl2VHZ1daAepo0=
 github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06 h1:R7rrsY44+AJB7iQTttGFBeiL2gSalycC/LWVRUyvbos=

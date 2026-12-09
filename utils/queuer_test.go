@@ -185,6 +185,85 @@ func TestNewBlockHeightKVQueue(t *testing.T) {
 	}).Repeat(repeats))
 }
 
+func TestExceedsSize(t *testing.T) {
+	newQueue := func(t *testing.T, name string, itemCount int) BlockHeightKVQueue {
+		ctx, cdc := setup(t)
+		store := NewNormalizedStore(ctx.KVStore(store.NewKVStoreKey(stringGen.Next())), cdc)
+
+		blockHeight := rand.I64Between(1, 10000)
+		kvQueue := NewBlockHeightKVQueue(name, store, blockHeight, log.NewTestLogger(t))
+
+		for i := 0; i < itemCount; i++ {
+			item := rand.Str(10)
+			kvQueue.Enqueue(KeyFromStr(item), &gogoprototypes.StringValue{Value: item})
+
+			blockHeight += rand.I64Between(1, 1000)
+			kvQueue = NewBlockHeightKVQueue(name, store, blockHeight, log.NewTestLogger(t))
+		}
+
+		return kvQueue
+	}
+
+	t.Run("empty queue never exceeds a non-negative size", func(t *testing.T) {
+		kvQueue := newQueue(t, "test-exceeds-size", 0)
+
+		assert.False(t, kvQueue.ExceedsSize(0))
+		assert.False(t, kvQueue.ExceedsSize(rand.I64Between(1, 100)))
+	})
+
+	t.Run("a negative size is always exceeded", testutils.Func(func(t *testing.T) {
+		kvQueue := newQueue(t, "test-exceeds-size", int(rand.I64Between(0, 5)))
+
+		assert.True(t, kvQueue.ExceedsSize(-1))
+		assert.True(t, kvQueue.ExceedsSize(-rand.I64Between(1, 100)))
+	}).Repeat(20))
+
+	t.Run("a single item exceeds size 0 only", func(t *testing.T) {
+		kvQueue := newQueue(t, "test-exceeds-size", 1)
+
+		assert.True(t, kvQueue.ExceedsSize(0))
+		assert.False(t, kvQueue.ExceedsSize(1))
+		assert.False(t, kvQueue.ExceedsSize(2))
+	})
+
+	t.Run("exceeded exactly at the boundary", testutils.Func(func(t *testing.T) {
+		itemCount := int(rand.I64Between(2, 50))
+		kvQueue := newQueue(t, "test-exceeds-size", itemCount)
+
+		assert.True(t, kvQueue.ExceedsSize(int64(itemCount-1)))
+		assert.False(t, kvQueue.ExceedsSize(int64(itemCount)))
+	}).Repeat(20))
+
+	t.Run("dequeueing back to the limit stops exceeding it", func(t *testing.T) {
+		kvQueue := newQueue(t, "test-exceeds-size", 5)
+		assert.True(t, kvQueue.ExceedsSize(3))
+
+		var item gogoprototypes.StringValue
+		assert.True(t, kvQueue.Dequeue(&item))
+		assert.True(t, kvQueue.ExceedsSize(3))
+
+		assert.True(t, kvQueue.Dequeue(&item))
+		assert.False(t, kvQueue.ExceedsSize(3))
+	})
+
+	t.Run("items of other queues in the same store are not counted", func(t *testing.T) {
+		ctx, cdc := setup(t)
+		store := NewNormalizedStore(ctx.KVStore(store.NewKVStoreKey(stringGen.Next())), cdc)
+		blockHeight := rand.I64Between(1, 10000)
+
+		counted := NewBlockHeightKVQueue("test-counted", store, blockHeight, log.NewTestLogger(t))
+		other := NewBlockHeightKVQueue("test-other", store, blockHeight, log.NewTestLogger(t))
+
+		for i := 0; i < 10; i++ {
+			item := rand.Str(10)
+			other.Enqueue(KeyFromStr(item), &gogoprototypes.StringValue{Value: item})
+		}
+
+		assert.False(t, counted.ExceedsSize(0))
+		assert.True(t, other.ExceedsSize(9))
+	})
+}
+
 func TestNewSequenceKVQueue(t *testing.T) {
 	repeats := 20
 

@@ -21,6 +21,7 @@ import (
 	"github.com/axelarnetwork/axelar-core/testutils/rand"
 	evmKeeper "github.com/axelarnetwork/axelar-core/x/evm/keeper"
 	"github.com/axelarnetwork/axelar-core/x/evm/types"
+	evmTestUtils "github.com/axelarnetwork/axelar-core/x/evm/types/testutils"
 	multisigTestUtils "github.com/axelarnetwork/axelar-core/x/multisig/exported/testutils"
 	types2 "github.com/axelarnetwork/axelar-core/x/multisig/types"
 	testutils2 "github.com/axelarnetwork/axelar-core/x/multisig/types/testutils"
@@ -265,4 +266,62 @@ func TestBaseKeeper(t *testing.T) {
 		Given2(givenNoChainsExist).
 		When2(whenInitChains).
 		Then2(thenNewChainWithWrongParamsFails).Run(t)
+}
+
+func TestConfirmedEventQueueExceeds(t *testing.T) {
+	setup := func(t *testing.T) (sdk.Context, *evmKeeper.BaseKeeper) {
+		encCfg := params.MakeEncodingConfig()
+		paramsK := paramsKeeper.NewKeeper(encCfg.Codec, encCfg.Amino, store.NewKVStoreKey("params"), store.NewKVStoreKey("tparams"))
+		ctx := sdk.NewContext(fake.NewMultiStore(), tmproto.Header{}, false, log.NewTestLogger(t))
+		k := evmKeeper.NewKeeper(encCfg.Codec, store.NewKVStoreKey("evm"), paramsK)
+		k.InitChains(ctx)
+
+		return ctx, k
+	}
+
+	createChain := func(t *testing.T, ctx sdk.Context, k *evmKeeper.BaseKeeper) types.ChainKeeper {
+		ps := types.DefaultParams()[0]
+		ps.Chain = nexustestutils.RandomChainName()
+		assert.NoError(t, k.CreateChain(ctx, ps))
+
+		return funcs.Must(k.ForChain(ctx, ps.Chain))
+	}
+
+	enqueueEvents := func(t *testing.T, ctx sdk.Context, ck types.ChainKeeper, count int) {
+		for i := 0; i < count; i++ {
+			event := evmTestUtils.RandomGatewayEvent(types.EventConfirmed)
+			assert.NoError(t, ck.SetConfirmedEvent(ctx, event))
+			assert.NoError(t, ck.EnqueueConfirmedEvent(ctx, event.GetID()))
+		}
+	}
+
+	t.Run("limit 0 allows retries only on an empty queue, -1 disables them", func(t *testing.T) {
+		ctx, k := setup(t)
+		ck := createChain(t, ctx, k)
+
+		assert.False(t, ck.ConfirmedEventQueueExceeds(ctx, 0))
+		assert.True(t, ck.ConfirmedEventQueueExceeds(ctx, -1))
+	})
+
+	t.Run("exceeded only above the given size", testutils.Func(func(t *testing.T) {
+		ctx, k := setup(t)
+		ck := createChain(t, ctx, k)
+
+		count := int(rand.I64Between(1, 50))
+		enqueueEvents(t, ctx, ck, count)
+
+		assert.True(t, ck.ConfirmedEventQueueExceeds(ctx, int64(count-1)))
+		assert.False(t, ck.ConfirmedEventQueueExceeds(ctx, int64(count)))
+	}).Repeat(20))
+
+	t.Run("events queued on other chains are not counted", func(t *testing.T) {
+		ctx, k := setup(t)
+		ck := createChain(t, ctx, k)
+		other := createChain(t, ctx, k)
+
+		enqueueEvents(t, ctx, other, 10)
+
+		assert.False(t, ck.ConfirmedEventQueueExceeds(ctx, 0))
+		assert.True(t, other.ConfirmedEventQueueExceeds(ctx, 9))
+	})
 }
