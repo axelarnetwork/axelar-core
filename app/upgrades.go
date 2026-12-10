@@ -77,6 +77,9 @@ var chainUpgrades = []chainUpgrade{
 		name:          "v1.6",
 		createHandler: v16UpgradeHandler,
 	},
+	{
+		name: "v1.6.2",
+	},
 }
 
 // v16EndBlockerLimit is the nexus and per-chain evm end blocker limit set by the
