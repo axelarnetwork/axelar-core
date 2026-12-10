@@ -585,13 +585,13 @@ func TestEmergencyHalt(t *testing.T) {
 		c := newTestChain(t)
 		upgradeK := getKeeper[upgradekeeper.Keeper](c)
 
-		pending := upgradetypes.Plan{Name: "v1.6", Height: c.height() + 100}
+		pending := upgradetypes.Plan{Name: "v99.0", Height: c.height() + 100}
 		ctx := c.ctx()
 		require.NoError(t, upgradeK.ScheduleUpgrade(ctx, pending))
 
 		res := c.deliver(c.accessControl, permissiontypes.NewHaltChainRequest(c.accessControl.addr, "incident", false))
 		assert.NotEqual(t, uint32(0), res.Code)
-		assert.Contains(t, res.Log, "upgrade plan v1.6 is already scheduled")
+		assert.Contains(t, res.Log, "upgrade plan v99.0 is already scheduled")
 		assert.Equal(t, pending.Name, funcs.Must(upgradeK.GetUpgradePlan(c.ctx())).Name)
 
 		res = c.deliver(c.accessControl, permissiontypes.NewHaltChainRequest(c.accessControl.addr, "incident", true))
@@ -601,7 +601,7 @@ func TestEmergencyHalt(t *testing.T) {
 
 		event := findEvent(res.Events, permissiontypes.EventTypeEmergencyHalt)
 		require.NotNil(t, event)
-		assert.Equal(t, "v1.6", eventAttribute(*event, permissiontypes.AttributeKeyReplacedPlanName))
+		assert.Equal(t, "v99.0", eventAttribute(*event, permissiontypes.AttributeKeyReplacedPlanName))
 	})
 
 	t.Run("chain halts at the next height and resumes with skip upgrades", func(t *testing.T) {

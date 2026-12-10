@@ -39,6 +39,7 @@ func TestSeedCommandBatchSizeLimit(t *testing.T) {
 		{Name: "arbitrum", Module: types.ModuleName},
 		{Name: "linea", Module: types.ModuleName},
 		{Name: "filecoin", Module: types.ModuleName},
+		{Name: "scroll", Module: types.ModuleName},
 		{Name: "Avalanche", Module: types.ModuleName}, // mixed case, no small-limit prefix -> default
 		{Name: "ethereum", Module: types.ModuleName},
 	}
@@ -46,6 +47,7 @@ func TestSeedCommandBatchSizeLimit(t *testing.T) {
 		"arbitrum":  80000,
 		"linea":     45000,
 		"filecoin":  49000,
+		"scroll":    99000,
 		"Avalanche": uint32(types.DefaultCommandBatchSizeLimit),
 		"ethereum":  uint32(types.DefaultCommandBatchSizeLimit),
 	}

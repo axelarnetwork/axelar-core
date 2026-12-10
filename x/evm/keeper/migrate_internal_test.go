@@ -34,6 +34,8 @@ func TestCommandBatchSizeLimitFor(t *testing.T) {
 	assert.Equal(t, commandBatchSizeLimitSeed["linea"], commandBatchSizeLimitFor("linea-sepolia"))
 	assert.Equal(t, commandBatchSizeLimitSeed["filecoin"], commandBatchSizeLimitFor("filecoin"))
 	assert.Equal(t, commandBatchSizeLimitSeed["filecoin"], commandBatchSizeLimitFor("filecoin-2"))
+	assert.Equal(t, commandBatchSizeLimitSeed["scroll"], commandBatchSizeLimitFor("scroll"))
+	assert.Equal(t, commandBatchSizeLimitSeed["scroll"], commandBatchSizeLimitFor("scroll-sepolia"))
 
 	// 128 KB chains and anything unlisted take the default
 	for _, name := range []string{"ethereum", "ethereum-sepolia", "Avalanche", "polygon", "base", "binance"} {

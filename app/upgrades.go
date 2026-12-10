@@ -26,8 +26,12 @@ import (
 	ibcconnectiontypes "github.com/cosmos/ibc-go/v10/modules/core/03-connection/types"
 	ibcexported "github.com/cosmos/ibc-go/v10/modules/core/exported"
 
+	evmKeeper "github.com/axelarnetwork/axelar-core/x/evm/keeper"
+	evmTypes "github.com/axelarnetwork/axelar-core/x/evm/types"
 	feepolicyKeeper "github.com/axelarnetwork/axelar-core/x/feepolicy/keeper"
 	feepolicyTypes "github.com/axelarnetwork/axelar-core/x/feepolicy/types"
+	nexusKeeper "github.com/axelarnetwork/axelar-core/x/nexus/keeper"
+	"github.com/axelarnetwork/utils/slices"
 )
 
 // upgrade defines a coordinated chain upgrade: the name matched against the
@@ -67,6 +71,65 @@ var chainUpgrades = []chainUpgrade{
 		},
 		createHandler: v15UpgradeHandler,
 	},
+	{
+		// no store changes; mm.RunMigrations runs the evm migration (11->12)
+		// that seeds commandBatchSizeLimit
+		name:          "v1.6",
+		createHandler: v16UpgradeHandler,
+	},
+}
+
+// v16EndBlockerLimit is the nexus and per-chain evm end blocker limit set by the
+// v1.6 upgrade
+const v16EndBlockerLimit = 300
+
+// v16UpgradeHandler runs the default migrations and then raises the nexus and
+// per-chain evm end blocker limits to v16EndBlockerLimit.
+//
+// Setting the limits here instead of by governance proposal makes them take
+// effect at exactly the upgrade height, together with the ConfirmGatewayTxs gas
+// charge that bounds how fast the queues they drain can fill. They are set after
+// RunMigrations because reading an evm chain's params before the evm migration
+// has seeded commandBatchSizeLimit panics on the missing key.
+func v16UpgradeHandler(app *AxelarApp, configurator module.Configurator, keepers *KeeperCache) upgradetypes.UpgradeHandler {
+	return func(ctx context.Context, plan upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
+		toVM, err := app.defaultUpgradeHandler(configurator, "v1.6")(ctx, plan, fromVM)
+		if err != nil {
+			return nil, err
+		}
+
+		sdkCtx := sdk.UnwrapSDKContext(ctx)
+
+		nexusK := GetKeeper[nexusKeeper.Keeper](keepers)
+		nexusParams := nexusK.GetParams(sdkCtx)
+		nexusParams.EndBlockerLimit = v16EndBlockerLimit
+		// the param setters panic on invalid params, so fail the upgrade with an
+		// error instead
+		if err := nexusParams.Validate(); err != nil {
+			return nil, err
+		}
+		nexusK.SetParams(sdkCtx, nexusParams)
+
+		// deactivated chains are included, so they hold the same limit if reactivated
+		evmK := GetKeeper[evmKeeper.BaseKeeper](keepers)
+		for _, chain := range slices.Filter(nexusK.GetChains(sdkCtx), evmTypes.IsEVMChain) {
+			ck, err := evmK.ForChain(sdkCtx, chain.Name)
+			if err != nil {
+				return nil, err
+			}
+
+			params := ck.GetParams(sdkCtx)
+			params.EndBlockerLimit = v16EndBlockerLimit
+			if err := params.Validate(); err != nil {
+				return nil, err
+			}
+			ck.SetParams(sdkCtx, params)
+		}
+
+		app.Logger().Info("raised the nexus and evm end blocker limits", "limit", v16EndBlockerLimit)
+
+		return toVM, nil
+	}
 }
 
 // v15UpgradeHandler runs the default migrations and then seeds the x/feepolicy
