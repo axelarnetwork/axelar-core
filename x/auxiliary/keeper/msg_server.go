@@ -2,7 +2,6 @@ package keeper
 
 import (
 	"context"
-	"fmt"
 
 	errorsmod "cosmossdk.io/errors"
 	"github.com/cosmos/cosmos-sdk/baseapp"
@@ -18,18 +17,15 @@ import (
 var _ types.MsgServiceServer = msgServer{}
 
 type msgServer struct {
-	router        *baseapp.MsgServiceRouter
-	cdc           codec.Codec
-	upgradeKeeper utils.Release162UpgradeKeeper
+	router *baseapp.MsgServiceRouter
+	cdc    codec.Codec
 }
 
-// NewMsgServer returns the auxiliary msg server. upgradeKeeper is used to decide whether batch responses leave out node-dependent
-// content (see Batch).
-func NewMsgServer(msgServiceRouter *baseapp.MsgServiceRouter, cdc codec.Codec, upgradeKeeper utils.Release162UpgradeKeeper) types.MsgServiceServer {
+// NewMsgServer returns the auxiliary msg server
+func NewMsgServer(msgServiceRouter *baseapp.MsgServiceRouter, cdc codec.Codec) types.MsgServiceServer {
 	return msgServer{
-		router:        msgServiceRouter,
-		cdc:           cdc,
-		upgradeKeeper: upgradeKeeper,
+		router: msgServiceRouter,
+		cdc:    cdc,
 	}
 }
 
@@ -42,31 +38,22 @@ func (s msgServer) Batch(c context.Context, req *types.BatchRequest) (*types.Bat
 		return nil, err
 	}
 
-	release162Enabled := utils.Release162Enabled(ctx, s.upgradeKeeper)
-
 	var results []types.BatchResponse_Response
 
 	for i, message := range messages {
 		var batchResponse types.BatchResponse_Response
 
 		cacheCtx, writeCache := ctx.CacheContext()
-		res, err := s.processMessage(cacheCtx, message, release162Enabled)
+		res, err := s.processMessage(cacheCtx, message)
 		if err != nil {
-			errResponse := err.Error()
-			if release162Enabled {
-				errResponse = utils.ABCIErrorString(err)
-			}
-			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Err{Err: errResponse}}
+			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Err{Err: utils.ABCIErrorString(err)}}
 
 			events.Emit(ctx, &types.BatchedMessageFailed{
 				Index: int32(i),
 				Error: err.Error(),
 			})
 		} else {
-			result := res
-			if release162Enabled {
-				result = &sdk.Result{Data: res.Data, MsgResponses: res.MsgResponses}
-			}
+			result := &sdk.Result{Data: res.Data, MsgResponses: res.MsgResponses}
 			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Result{Result: result}}
 
 			writeCache()
@@ -81,12 +68,9 @@ func (s msgServer) Batch(c context.Context, req *types.BatchRequest) (*types.Bat
 	}, nil
 }
 
-func (s msgServer) processMessage(ctx sdk.Context, message sdk.Msg, release162Enabled bool) (*sdk.Result, error) {
+func (s msgServer) processMessage(ctx sdk.Context, message sdk.Msg) (*sdk.Result, error) {
 	handler := s.router.Handler(message)
 	if handler == nil {
-		if !release162Enabled {
-			return nil, fmt.Errorf("unrecognized message type: %s", sdk.MsgTypeURL(message))
-		}
 		return nil, errorsmod.Wrapf(sdkerrors.ErrUnknownRequest, "unrecognized message type: %s", sdk.MsgTypeURL(message))
 	}
 

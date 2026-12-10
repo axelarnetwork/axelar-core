@@ -300,13 +300,5 @@ replace github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.2021
 // https://github.com/axelarnetwork/rosetta/compare/release/v0.50.x...axelarnetwork:rosetta:c9ce4236beef4596f3fefb8e7a35c5758ebe38e7
 replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef
 
-// The December security fixes, at the code of v1.6.2 (built from our private mirrors of the release candidates):
-//   - CometBFT v0.38.27-rc2 (block time median) is commit d8b3e66d9420 of the public cometbft/cometbft (v0.38.x branch)
-//   - wasmvm v2.3.7-rc.4: its libwasmvm (wasmer 7.5.0) is only in our fork; v2.3.7 moves to wasmer 7.6.0
-//   - cosmos-sdk: v0.53.9-rc1 with the axelar patches of our fork on top (branch axelar/v0.53.x)
-// wasmd v0.60.11 (required above) has the same Go code as v0.60.11-rc.4.
-replace (
-	github.com/CosmWasm/wasmvm/v2 => github.com/axelarnetwork/wasmvm/v2 v2.3.7-rc.4
-	github.com/cometbft/cometbft => github.com/cometbft/cometbft v0.38.27-0.20261123175503-d8b3e66d9420
-	github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.9-rc1-axelar.2
-)
+// axelar patches on top of the upstream release (branch axelar/v0.53.x)
+replace github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.9-axelar.1

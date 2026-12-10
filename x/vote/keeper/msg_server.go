@@ -16,15 +16,12 @@ import (
 
 type msgServer struct {
 	Keeper
-	upgradeKeeper utils.Release162UpgradeKeeper
 }
 
-// NewMsgServerImpl returns a new msg server instance. upgradeKeeper is used to decide whether the response to a vote whose
-// handler failed leaves out the error text (see Vote).
-func NewMsgServerImpl(keeper Keeper, upgradeKeeper utils.Release162UpgradeKeeper) types.MsgServiceServer {
+// NewMsgServerImpl returns a new msg server instance
+func NewMsgServerImpl(keeper Keeper) types.MsgServiceServer {
 	return msgServer{
-		Keeper:        keeper,
-		upgradeKeeper: upgradeKeeper,
+		Keeper: keeper,
 	}
 }
 
@@ -72,10 +69,6 @@ func (s msgServer) Vote(c context.Context, req *types.VoteRequest) (*types.VoteR
 		if voteResult == vote.VoteInTime {
 			voteHandler := s.GetVoteRouter().GetHandler(poll.GetModule())
 			if err := voteHandler.HandleResult(ctx, poll); err != nil {
-				if !utils.Release162Enabled(ctx, s.upgradeKeeper) {
-					return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed %s", err.Error())}, nil
-				}
-
 				events.Emit(ctx, &types.VoteHandlerFailed{
 					Module: poll.GetModule(),
 					Poll:   req.PollID.String(),

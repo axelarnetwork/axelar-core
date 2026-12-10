@@ -16,7 +16,6 @@ import (
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
 	"github.com/spf13/cobra"
 
-	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/grpc"
 	"github.com/axelarnetwork/axelar-core/x/auxiliary/keeper"
 	"github.com/axelarnetwork/axelar-core/x/auxiliary/types"
@@ -67,17 +66,15 @@ func (AppModuleBasic) GetQueryCmd() *cobra.Command { return nil }
 // AppModule implements module.AppModule
 type AppModule struct {
 	AppModuleBasic
-	cdc           codec.Codec
-	router        *baseapp.MsgServiceRouter
-	upgradeKeeper utils.Release162UpgradeKeeper
+	cdc    codec.Codec
+	router *baseapp.MsgServiceRouter
 }
 
 // NewAppModule creates a new AppModule object
-func NewAppModule(cdc codec.Codec, router *baseapp.MsgServiceRouter, upgradeKeeper utils.Release162UpgradeKeeper) AppModule {
+func NewAppModule(cdc codec.Codec, router *baseapp.MsgServiceRouter) AppModule {
 	return AppModule{
-		cdc:           cdc,
-		router:        router,
-		upgradeKeeper: upgradeKeeper,
+		cdc:    cdc,
+		router: router,
 	}
 }
 
@@ -109,7 +106,7 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 		return ctx.Logger().With("module", fmt.Sprintf("x/%s", types.ModuleName))
 	}
 
-	types.RegisterMsgServiceServer(grpc.ServerWithSDKErrors{Server: cfg.MsgServer(), Err: types.ErrAuxiliary, Logger: logger}, keeper.NewMsgServer(am.router, am.cdc, am.upgradeKeeper))
+	types.RegisterMsgServiceServer(grpc.ServerWithSDKErrors{Server: cfg.MsgServer(), Err: types.ErrAuxiliary, Logger: logger}, keeper.NewMsgServer(am.router, am.cdc))
 }
 
 // ConsensusVersion implements AppModule/ConsensusVersion.

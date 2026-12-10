@@ -52,10 +52,6 @@ jobs:
                 cd ..
                 mkdir -p ./$commit_hash/
                 sudo mv axelar-core/bin/axelard ./$commit_hash/axelard-linux-amd64-$semver
-                # the binary is dynamically linked against the patched libwasmvm of the CosmWasm hotfix, which has
-                # no public download: upload it next to the binary
-                cp "$(cd axelar-core && go list -m -f '{{.Dir}}' github.com/CosmWasm/wasmvm/v2)/internal/api/libwasmvm.x86_64.so" \
-                  ./$commit_hash/libwasmvm-linux-amd64-$semver.x86_64.so
                 echo "binary-directory=./$commit_hash" >> $GITHUB_OUTPUT
 
             - uses: ryand56/r2-upload-action@31453780fdaaf43c8eff7231dd521f8669b48621 # v1.3.2

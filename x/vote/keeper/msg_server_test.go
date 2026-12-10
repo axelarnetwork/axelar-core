@@ -1,7 +1,6 @@
 package keeper_test
 
 import (
-	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -35,7 +34,7 @@ func TestMsgServer_UpdateParams(t *testing.T) {
 	subspace := paramstypes.NewSubspace(enc.Codec, enc.Amino, store.NewKVStoreKey("voteParams"), store.NewKVStoreKey("tvoteParams"), "vote")
 	k := keeper.NewKeeper(enc.Codec, store.NewKVStoreKey(types.StoreKey), subspace, &mock.SnapshotterMock{}, &mock.StakingKeeperMock{}, &mock.RewarderMock{})
 	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t))
-	server := keeper.NewMsgServerImpl(k, fakeUpgradeKeeper{})
+	server := keeper.NewMsgServerImpl(k)
 
 	p := types.DefaultParams()
 	p.EndBlockerLimit = p.EndBlockerLimit + 1
@@ -86,7 +85,7 @@ func TestMsgServer_VoteGracePeriod(t *testing.T) {
 
 	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t)).WithBlockHeight(100)
 	k.SetParams(ctx, types.DefaultParams())
-	server := keeper.NewMsgServerImpl(k, fakeUpgradeKeeper{})
+	server := keeper.NewMsgServerImpl(k)
 
 	// Create a poll with voters
 	participants := []snapshot.Participant{
@@ -165,7 +164,7 @@ func TestMsgServer_VoteFailedPoll(t *testing.T) {
 
 	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t)).WithBlockHeight(100)
 	k.SetParams(ctx, types.DefaultParams())
-	server := keeper.NewMsgServerImpl(k, fakeUpgradeKeeper{})
+	server := keeper.NewMsgServerImpl(k)
 
 	participants := []snapshot.Participant{
 		snapshot.NewParticipant(voter1Val, math.NewUint(100)),
@@ -202,7 +201,7 @@ func TestMsgServer_VoteFailedPoll(t *testing.T) {
 
 // completePollWithFailingHandler lets two voters complete a poll whose vote handler fails with an error text that
 // differs between nodes, and returns the context of the completing vote and its response
-func completePollWithFailingHandler(t *testing.T, chainID string, upgradeKeeper utils.Release162UpgradeKeeper) (sdk.Context, *types.VoteResponse, exported.PollID) {
+func completePollWithFailingHandler(t *testing.T) (sdk.Context, *types.VoteResponse, exported.PollID) {
 	enc := appParams.MakeEncodingConfig()
 	types.RegisterLegacyAminoCodec(enc.Amino)
 	types.RegisterInterfaces(enc.InterfaceRegistry)
@@ -233,9 +232,9 @@ func completePollWithFailingHandler(t *testing.T, chainID string, upgradeKeeper 
 		},
 	}))
 
-	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t)).WithBlockHeight(100).WithChainID(chainID)
+	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t)).WithBlockHeight(100)
 	k.SetParams(ctx, types.DefaultParams())
-	server := keeper.NewMsgServerImpl(k, upgradeKeeper)
+	server := keeper.NewMsgServerImpl(k)
 
 	participants := []snapshot.Participant{
 		snapshot.NewParticipant(voter1Val, math.NewUint(100)),
@@ -275,7 +274,7 @@ func voteHandlerFailedEvents(t *testing.T, ctx sdk.Context) []*types.VoteHandler
 }
 
 func TestMsgServer_VoteHandlerFails(t *testing.T) {
-	ctx, res, pollID := completePollWithFailingHandler(t, "axelar-dojo-1", fakeUpgradeKeeper{})
+	ctx, res, pollID := completePollWithFailingHandler(t)
 
 	// the response is hashed, so it only carries the code
 	assert.Equal(t, "vote handler failed: codespace: undefined, code: 1", res.Log)
@@ -288,23 +287,3 @@ func TestMsgServer_VoteHandlerFails(t *testing.T) {
 	assert.Contains(t, failed[0].Error, "is already confirmed")
 	assert.Contains(t, failed[0].Error, "0x")
 }
-
-func TestMsgServer_VoteHandlerFails_LegacyResponses(t *testing.T) {
-	ctx, res, _ := completePollWithFailingHandler(t, legacyChainID, legacyUpgrades)
-
-	// chains that ran a release with the legacy response keep it, so their blocks can still be replayed
-	assert.Regexp(t, `^vote handler failed event 0x[0-9a-f]+ is already confirmed$`, res.Log)
-	assert.Empty(t, voteHandlerFailedEvents(t, ctx))
-}
-
-// fakeUpgradeKeeper returns the given done upgrade heights
-type fakeUpgradeKeeper map[string]int64
-
-func (f fakeUpgradeKeeper) GetDoneHeight(_ context.Context, name string) (int64, error) {
-	return f[name], nil
-}
-
-// legacyChainID ran the v1.6 upgrade with v1.6.0/v1.6.1 and has not executed v1.6.2, so it keeps the legacy responses
-const legacyChainID = "devnet-amplifier"
-
-var legacyUpgrades = fakeUpgradeKeeper{"v1.6": 31_928_475}
