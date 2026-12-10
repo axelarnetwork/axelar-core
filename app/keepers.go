@@ -148,12 +148,12 @@ func initParamsKeeper(encodingConfig axelarParams.EncodingConfig, key, tkey stor
 	return &paramsKeeper
 }
 
-func initStakingKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache) *stakingkeeper.Keeper {
+func initStakingKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache, bank stakingtypes.BankKeeper) *stakingkeeper.Keeper {
 	return stakingkeeper.NewKeeper(
 		appCodec,
 		runtime.NewKVStoreService(keys[stakingtypes.StoreKey]),
 		GetKeeper[authkeeper.AccountKeeper](keepers),
-		GetKeeper[bankkeeper.BaseKeeper](keepers),
+		bank,
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32ValidatorAddrPrefix()),
 		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32ConsensusAddrPrefix()),
@@ -174,7 +174,7 @@ func WasmVMConfig() wasmtypes.VMConfig {
 	}
 }
 
-func initWasmKeeper(encodingConfig axelarParams.EncodingConfig, keys map[string]*store.KVStoreKey, keepers *KeeperCache, bApp *bam.BaseApp, appOpts types.AppOptions, wasmOpts []wasm.Option, wasmDir string) *wasm.Keeper {
+func initWasmKeeper(encodingConfig axelarParams.EncodingConfig, keys map[string]*store.KVStoreKey, keepers *KeeperCache, bApp *bam.BaseApp, msgRouter wasmkeeper.MessageRouter, appOpts types.AppOptions, wasmOpts []wasm.Option, wasmDir string) *wasm.Keeper {
 	wasmConfig := mustReadWasmConfig(appOpts)
 	nexusK := GetKeeper[nexusKeeper.Keeper](keepers)
 
@@ -212,7 +212,7 @@ func initWasmKeeper(encodingConfig axelarParams.EncodingConfig, keys map[string]
 		ibcKeeper.ChannelKeeper,
 		ibcKeeper.ChannelKeeper,
 		GetKeeper[ibctransferkeeper.Keeper](keepers),
-		bApp.MsgServiceRouter(),
+		msgRouter,
 		bApp.GRPCQueryRouter(),
 		wasmDir,
 		wasmConfig,
@@ -318,7 +318,7 @@ func initIBCKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keep
 	)
 }
 
-func initIBCTransferKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache, ics4Wrapper porttypes.ICS4Wrapper, msgServiceRouter *bam.MsgServiceRouter) *ibctransferkeeper.Keeper {
+func initIBCTransferKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache, ics4Wrapper porttypes.ICS4Wrapper, msgServiceRouter ibctransfertypes.MessageRouter) *ibctransferkeeper.Keeper {
 	transferK := ibctransferkeeper.NewKeeper(
 		appCodec,
 		runtime.NewKVStoreService(keys[ibctransfertypes.StoreKey]),
@@ -379,8 +379,8 @@ func initFeegrantKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey,
 	return &feegrantK
 }
 
-func initAuthzKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache, bApp *bam.BaseApp) *authzkeeper.Keeper {
-	authzK := authzkeeper.NewKeeper(runtime.NewKVStoreService(keys[authz.ModuleName]), appCodec, bApp.MsgServiceRouter(), GetKeeper[authkeeper.AccountKeeper](keepers)).
+func initAuthzKeeper(appCodec codec.Codec, keys map[string]*store.KVStoreKey, keepers *KeeperCache, msgRouter bam.MessageRouter) *authzkeeper.Keeper {
+	authzK := authzkeeper.NewKeeper(runtime.NewKVStoreService(keys[authz.ModuleName]), appCodec, msgRouter, GetKeeper[authkeeper.AccountKeeper](keepers)).
 		SetBankKeeper(GetKeeper[bankkeeper.BaseKeeper](keepers))
 	return &authzK
 }
