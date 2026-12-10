@@ -8,6 +8,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/events"
 	vote "github.com/axelarnetwork/axelar-core/x/vote/exported"
 	"github.com/axelarnetwork/axelar-core/x/vote/types"
@@ -15,12 +16,15 @@ import (
 
 type msgServer struct {
 	Keeper
+	upgradeKeeper utils.Release162UpgradeKeeper
 }
 
-// NewMsgServerImpl returns a new msg server instance
-func NewMsgServerImpl(keeper Keeper) types.MsgServiceServer {
+// NewMsgServerImpl returns a new msg server instance. upgradeKeeper is used to decide whether the response to a vote whose
+// handler failed leaves out the error text (see Vote).
+func NewMsgServerImpl(keeper Keeper, upgradeKeeper utils.Release162UpgradeKeeper) types.MsgServiceServer {
 	return msgServer{
-		Keeper: keeper,
+		Keeper:        keeper,
+		upgradeKeeper: upgradeKeeper,
 	}
 }
 
@@ -68,7 +72,17 @@ func (s msgServer) Vote(c context.Context, req *types.VoteRequest) (*types.VoteR
 		if voteResult == vote.VoteInTime {
 			voteHandler := s.GetVoteRouter().GetHandler(poll.GetModule())
 			if err := voteHandler.HandleResult(ctx, poll); err != nil {
-				return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed %s", err.Error())}, nil
+				if !utils.Release162Enabled(ctx, s.upgradeKeeper) {
+					return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed %s", err.Error())}, nil
+				}
+
+				events.Emit(ctx, &types.VoteHandlerFailed{
+					Module: poll.GetModule(),
+					Poll:   req.PollID.String(),
+					Error:  err.Error(),
+				})
+
+				return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed: %s", utils.ABCIErrorString(err))}, nil
 			}
 		}
 

@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"testing"
 
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/log"
 	storetypes "cosmossdk.io/store/types"
 	"github.com/cometbft/cometbft/abci/types"
 	tmproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/stretchr/testify/assert"
 
 	fakeMock "github.com/axelarnetwork/axelar-core/testutils/fake/interfaces/mock"
@@ -87,3 +89,21 @@ func TestRunEndBlocker(t *testing.T) {
 		assert.Len(t, baseCtx.EventManager().Events(), 1)
 	}).Run(t)
 }
+
+func TestABCIErrorString(t *testing.T) {
+	// error text that differs on every call must not change the result
+	ptrText := func() string { return fmt.Sprintf("%p", new(int)) }
+
+	assert.Equal(t, "codespace: sdk, code: 18", utils.ABCIErrorString(sdkerrors.ErrInvalidRequest.Wrap(ptrText())))
+	assert.Equal(t, "codespace: sdk, code: 18", utils.ABCIErrorString(errorsmod.Wrap(sdkerrors.ErrInvalidRequest.Wrap(ptrText()), ptrText())))
+	assert.Equal(t, "codespace: sdk, code: 18", utils.ABCIErrorString(sdkerrors.ErrInvalidRequest))
+	assert.Equal(t, "codespace: undefined, code: 1", utils.ABCIErrorString(fmt.Errorf("%s", ptrText())))
+	assert.Equal(t, "codespace: undefined, code: 1", utils.ABCIErrorString(errorsmod.Wrap(fmt.Errorf("%s", ptrText()), ptrText())))
+	assert.Equal(t, "codespace: custom, code: 7", utils.ABCIErrorString(customCodedErr{text: ptrText()}))
+}
+
+type customCodedErr struct{ text string }
+
+func (e customCodedErr) Error() string     { return e.text }
+func (e customCodedErr) ABCICode() uint32  { return 7 }
+func (e customCodedErr) Codespace() string { return "custom" }
