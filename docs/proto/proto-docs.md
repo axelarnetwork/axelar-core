@@ -4019,6 +4019,7 @@ Params is the parameter set for this module
 | `voting_grace_period` | [int64](#int64) |  |  |
 | `end_blocker_limit` | [int64](#int64) |  |  |
 | `transfer_limit` | [uint64](#uint64) |  |  |
+| `command_batch_size_limit` | [uint32](#uint32) |  |  |
 
 
 

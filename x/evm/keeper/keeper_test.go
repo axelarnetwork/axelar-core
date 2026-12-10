@@ -1,6 +1,7 @@
 package keeper_test
 
 import (
+	"strconv"
 	"testing"
 
 	"cosmossdk.io/log"
@@ -22,6 +23,7 @@ import (
 	evmKeeper "github.com/axelarnetwork/axelar-core/x/evm/keeper"
 	"github.com/axelarnetwork/axelar-core/x/evm/types"
 	evmTestUtils "github.com/axelarnetwork/axelar-core/x/evm/types/testutils"
+	multisigExported "github.com/axelarnetwork/axelar-core/x/multisig/exported"
 	multisigTestUtils "github.com/axelarnetwork/axelar-core/x/multisig/exported/testutils"
 	types2 "github.com/axelarnetwork/axelar-core/x/multisig/types"
 	testutils2 "github.com/axelarnetwork/axelar-core/x/multisig/types/testutils"
@@ -92,6 +94,85 @@ func TestCommands(t *testing.T) {
 			}
 		}
 	}).Repeat(repeats))
+}
+
+// newSizeTestCommand builds an approveContractCall command whose encoded Params
+// (and therefore batch size contribution) are identical across calls; only the
+// message ID varies, which affects the command ID but not the encoded size.
+func newSizeTestCommand(chainID math.Int, keyID multisigExported.KeyID, sender, msgID string) types.Command {
+	return types.NewApproveContractCallCommandGeneric(
+		chainID,
+		keyID,
+		common.BytesToAddress([]byte{1}),
+		common.BytesToHash([]byte{1}),
+		common.BytesToHash([]byte{1}),
+		"Avalanche",
+		sender,
+		0,
+		msgID,
+	)
+}
+
+// TestCreateNewBatchToSignRespectsSizeLimit pins the security property of the
+// per-chain commandBatchSizeLimit param: a batch is cut off by encoded size, not
+// gas alone, and the resulting data payload never exceeds the chain's limit.
+func TestCreateNewBatchToSignRespectsSizeLimit(t *testing.T) {
+	var (
+		ctx         sdk.Context
+		k           *evmKeeper.BaseKeeper
+		chainKeeper types.ChainKeeper
+		chainID     math.Int
+		cmdMarginal int
+		fixedKeyID  = multisigTestUtils.KeyID()
+		fixedSender = "0xabababababababababababababababababababab"
+	)
+
+	setup := func() {
+		encCfg := params.MakeEncodingConfig()
+		encCfg.InterfaceRegistry.RegisterImplementations((*codec.ProtoMarshaler)(nil), &types2.MultiSig{})
+		paramsK := paramsKeeper.NewKeeper(encCfg.Codec, encCfg.Amino, store.NewKVStoreKey("params"), store.NewKVStoreKey("tparams"))
+		ctx = sdk.NewContext(fake.NewMultiStore(), tmproto.Header{}, false, log.NewTestLogger(t))
+		k = evmKeeper.NewKeeper(encCfg.Codec, store.NewKVStoreKey("evm"), paramsK)
+		k.InitChains(ctx)
+		funcs.MustNoErr(k.CreateChain(ctx, types.DefaultParams()[0]))
+		chainKeeper = funcs.Must(k.ForChain(ctx, nexus.ChainName("Ethereum")))
+		var ok bool
+		chainID, ok = chainKeeper.GetChainID(ctx)
+		assert.True(t, ok)
+
+		// every enqueued command is identical in encoded size, so the marginal
+		// size per command is constant and the batch cutoff is arithmetic. Only
+		// the message ID varies per command (for a unique command ID); it is not
+		// part of the encoded Params, so the marginal size stays constant.
+		sample := newSizeTestCommand(chainID, fixedKeyID, fixedSender, "msg-0")
+		cmdMarginal = sample.MarginalBatchDataSize()
+	}
+
+	// the batch cut includes command i (1-indexed) iff base + i*marginal <= limit
+	for _, wantCommands := range []int{1, 3, 7} {
+		t.Run("limit admits exactly the commands that fit", testutils.Func(func(t *testing.T) {
+			setup()
+
+			limit := types.CommandBatchDataBaseSize + wantCommands*cmdMarginal
+			p := chainKeeper.GetParams(ctx)
+			p.CommandBatchSizeLimit = uint32(limit)
+			p.CommandsGasLimit = ^uint32(0) // make size, not gas, the binding constraint
+			chainKeeper.SetParams(ctx, p)
+
+			// enqueue more commands than can fit; identical size, unique IDs
+			for i := 0; i < wantCommands+5; i++ {
+				cmd := newSizeTestCommand(chainID, fixedKeyID, fixedSender, "msg-"+strconv.Itoa(i))
+				assert.NoError(t, chainKeeper.EnqueueCommand(ctx, cmd))
+			}
+
+			_, err := chainKeeper.CreateNewBatchToSign(ctx)
+			assert.NoError(t, err)
+
+			batch := chainKeeper.GetLatestCommandBatch(ctx)
+			assert.Len(t, batch.GetCommandIDs(), wantCommands)
+			assert.LessOrEqual(t, len(batch.GetData()), limit)
+		}).Repeat(5))
+	}
 }
 
 func TestGetTokenAddress(t *testing.T) {
