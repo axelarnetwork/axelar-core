@@ -281,4 +281,4 @@ replace github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.2021
 // https://github.com/axelarnetwork/rosetta/compare/release/v0.50.x...axelarnetwork:rosetta:c9ce4236beef4596f3fefb8e7a35c5758ebe38e7
 replace github.com/cosmos/rosetta => github.com/axelarnetwork/rosetta v0.50.13-0.20260714134245-c9ce4236beef
 
-replace github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20260727171651-58987c2bcde6
+replace github.com/cosmos/cosmos-sdk => github.com/axelarnetwork/cosmos-sdk v0.53.8-0.20261014085956-8af35b1da548
