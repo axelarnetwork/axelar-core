@@ -52,7 +52,7 @@ func DefaultValdConfig() ValdConfig {
 	return ValdConfig{
 		TssConfig:                    tss.DefaultConfig(),
 		BroadcastConfig:              DefaultBroadcastConfig(),
-		BatchSizeLimit:               250,
+		BatchSizeLimit:               150,
 		BatchThreshold:               3,
 		MaxBlocksBehindLatest:        50,
 		MaxLatestBlockAge:            15 * time.Second,
