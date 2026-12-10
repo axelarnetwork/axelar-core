@@ -35,6 +35,12 @@ jobs:
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
 
+      - name: Give Go access to the private CosmWasm hotfix modules
+        uses: ./.github/actions/private-wasm-modules
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
       - name: Set up ssh agent
         uses: webfactory/ssh-agent@cb8b21017acfd319f0f4eb320ae495f22c36d0a7 # v0.5.2
         with:
@@ -54,6 +60,12 @@ jobs:
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      # make stages the private hotfix modules for the Docker build, which needs Go
+      - name: Setup Golang with cache
+        uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
+        with:
+          go-version: 1.26
 
       - name: Build and push docker images
         run: |
@@ -141,6 +153,12 @@ jobs:
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
 
+      - name: Give Go access to the private CosmWasm hotfix modules
+        uses: ./.github/actions/private-wasm-modules
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
       - name: Setup Golang with cache
         uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
         with:
@@ -165,6 +183,27 @@ jobs:
           make ARCH="$ARCH" build-binaries-multiarch
           mv ./bin/axelard ./bin/axelard-"$OS"-"$ARCH"-"$SEMVER"
           gpg --armor --detach-sign ./bin/axelard-"$OS"-"$ARCH"-"$SEMVER"
+
+      # The dynamically linked binaries need the patched libwasmvm of the hotfix, which has no public release
+      # asset: ship it with the release (named so the binary checks below skip it). Validators install it as
+      # libwasmvm.x86_64.so (linux) or libwasmvm.dylib (macOS, one universal library) in place of the public one, or use the static binary.
+      - name: Add the patched libwasmvm for the dynamically linked binary
+        env:
+          ARCH: ${{ matrix.arch }}
+          SEMVER: ${{ github.event.inputs.tag }}
+        run: |
+          API="$(go list -m -f '{{.Dir}}' github.com/CosmWasm/wasmvm/v2)/internal/api"
+          if [ "$RUNNER_OS" == "Linux" ]; then
+            LIB=./bin/libwasmvm-linux-"$ARCH"-"$SEMVER".x86_64.so
+            cp "$API"/libwasmvm.x86_64.so "$LIB"
+          elif [ "$ARCH" == "arm64" ]; then
+            # libwasmvm.dylib is a universal library for amd64 and arm64: ship it once
+            LIB=./bin/libwasmvm-darwin-"$SEMVER".dylib
+            cp "$API"/libwasmvm.dylib "$LIB"
+          else
+            exit 0
+          fi
+          gpg --armor --detach-sign "$LIB"
 
       - name: Extract static binary from docker image and sign
         if: matrix.os == 'ubuntu-22.04' && matrix.arch == 'amd64'

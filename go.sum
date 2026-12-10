@@ -86,10 +86,6 @@ github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03
 github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg=
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/BurntSushi/xgb v0.0.0-20160522181843-27f122750802/go.mod h1:IVnqGOEym/WlBOVXweHU+Q+/VP0lqqI8lqeDx9IjBqo=
-github.com/CosmWasm/wasmd v0.60.9 h1:dZQoMIxvFOOHDtrw68SCgUBN4QeFs5V5Wtlv5KkU7Ss=
-github.com/CosmWasm/wasmd v0.60.9/go.mod h1:UO8AZAQHUCyn5HprE2FNavzdNjK3h7K6N2w0UaFX/L4=
-github.com/CosmWasm/wasmvm/v2 v2.3.5 h1:TSScSAzlQV56/ixhjOmZu5kaENBf8ED1r6gEzpDu62s=
-github.com/CosmWasm/wasmvm/v2 v2.3.5/go.mod h1:RzLlMwFRLaTwPM0DdHFA0m/APT5muKjU6t3ZxCrpXJ0=
 github.com/DATA-DOG/go-sqlmock v1.3.3/go.mod h1:f/Ixk793poVmq4qj/V1dPUg2JEAKC73Q5eFN3EC/SaM=
 github.com/DataDog/datadog-go v3.2.0+incompatible/go.mod h1:LButxg5PwREeZtORoXG3tL4fMGNddJ+vMq1mwgfaqoQ=
 github.com/DataDog/datadog-go v4.8.3+incompatible h1:fNGaYSuObuQb5nzeTQqowRAd9bpDIRRV4/gUtIBjh8Q=
@@ -206,6 +202,10 @@ github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06 h1:R7rrsY4
 github.com/axelarnetwork/tm-events v0.0.0-20251121130841-4c4b590f0d06/go.mod h1:a00OM9xc7190Tx+B4QoX+cAf8xvN1V1KtqGkNrljQuI=
 github.com/axelarnetwork/utils v0.0.0-20251121135440-7d92b8abb3a7 h1:KDhg2z/fUmOhZgUyjJp8XV3N3x56Ts2zXRYo63LDnYw=
 github.com/axelarnetwork/utils v0.0.0-20251121135440-7d92b8abb3a7/go.mod h1:Nlx1h4YbOua0tTu476+8649xbIJTsUUTTkfFVuEpfGw=
+github.com/axelarnetwork/wasmd-private v0.60.11-rc.4 h1:aYzhZ7O3UCh1umTNPP6hshyrYM8m9qA56Y6lzwSreJU=
+github.com/axelarnetwork/wasmd-private v0.60.11-rc.4/go.mod h1:d1lYRDRMs2x+CSwtzHKwGuXfnRA3JYBRu0gqQT35srs=
+github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4 h1:WiK9EoCC6jR6col3zoPYuNCzmU+0eRCT81y1UNEIxfk=
+github.com/axelarnetwork/wasmvm-private/v2 v2.3.7-rc.4/go.mod h1:RzLlMwFRLaTwPM0DdHFA0m/APT5muKjU6t3ZxCrpXJ0=
 github.com/benbjohnson/clock v1.1.0/go.mod h1:J11/hYXuz8f4ySSvYwY0FKfm+ezbsZBKZxNJlLklBHA=
 github.com/beorn7/perks v0.0.0-20180321164747-3a771d992973/go.mod h1:Dwedo/Wpr24TaqPxmxbtue+5NUziq4I4S80YR8gNf3Q=
 github.com/beorn7/perks v1.0.0/go.mod h1:KWe93zE9D1o94FZ5RNwFwVgaQK1VOXiVxmqh+CedLV8=
