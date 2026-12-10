@@ -46,16 +46,20 @@ func (m AnteHandlerMessenger) DispatchMsg(ctx sdk.Context, contractAddr sdk.AccA
 		}
 
 		// this dispatch path skips the BatchDecorator, so enforce the wrapper-message
-		// invariants here too.
+		// invariants here too. And also unwrap.
 		if err := ante.ValidateWrappedMsgs(sdkMsgs); err != nil {
 			return nil, nil, nil, err
 		}
 		if err := ante.ValidateWrappedMsgSigners(m.cdc, sdkMsgs); err != nil {
 			return nil, nil, nil, err
 		}
+		unwrapped, err := ante.UnwrapMsgs(sdkMsgs)
+		if err != nil {
+			return nil, nil, nil, err
+		}
 
 		// we can't know if this is a simulation or not at this stage, so we treat it as a regular execution
-		ctx, err = m.anteHandle(ctx, sdkMsgs, false)
+		ctx, err = m.anteHandle(ctx, unwrapped, false)
 		if err != nil {
 			return nil, nil, nil, err
 		}
