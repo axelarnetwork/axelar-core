@@ -4,8 +4,15 @@
 
 ### State Machine Breaking
 
+* [#2456](https://github.com/axelarnetwork/axelar-core/pull/2456) Bump CometBFT to v0.38.27-rc2 for a security fix in how the block time is computed. It includes v0.38.26, which adds support for the post-quantum ML-DSA-65 key type and signatures
+* [#2455](https://github.com/axelarnetwork/axelar-core/pull/2455) Register the upgrade plan `v1.6.2`, without store changes and with the default handler, so that chains that already ran the `v1.6` upgrade with v1.6.0/v1.6.1 (testnet and devnet-amplifier) can switch to v1.6.2 through a governance `software-upgrade` proposal
+* [#2454](https://github.com/axelarnetwork/axelar-core/pull/2454) Return only the error codespace and code in batch and vote message responses. A batched message without a handler now fails with the same text as it would outside a batch. The full error text is kept in the `BatchedMessageFailed` event for batched messages and in the new `VoteHandlerFailed` event for failed vote handlers. Batch responses no longer include the events of successful batched messages; those remain in the transaction's events. Chains that ran the v1.6 upgrade keep the previous responses until they execute the `v1.6.2` upgrade
 * [#2451](https://github.com/axelarnetwork/axelar-core/pull/2451) Bump wasmd to v0.60.11-rc.4 and wasmvm to v2.3.7-rc.4 for a CosmWasm security fix. Dynamically linked binaries need the patched libwasmvm v2.3.7-rc.4 shipped with this release; nodes with an older libwasmvm refuse to start
 * [#2450](https://github.com/axelarnetwork/axelar-core/pull/2450) Allow an authz `MsgExec` to wrap `StartKeygenRequest` and `CreateTransferOperatorshipRequest`, so a chain management account can delegate key rotation to another key. The granter must still hold `ROLE_CHAIN_MANAGEMENT`
+
+### Bug Fixes
+
+* [#2453](https://github.com/axelarnetwork/axelar-core/pull/2453) Bump cosmos-sdk to v0.53.9-rc1, with the axelar patches of our fork on top
 
 ## [v1.6.1](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.1)
 
