@@ -1,9 +1,9 @@
-# Lets Go fetch the confidential CosmWasm security hotfix (private until 2026-12-01), which go.mod takes
-# from our private mirrors axelarnetwork/wasmd-private and axelarnetwork/wasmvm-private. Use it right
-# after the checkout in every job that downloads Go modules. Remove it, together with the replace in
-# go.mod, once the hotfix is public.
-name: Private CosmWasm hotfix modules
-description: Gives Go read access to the private wasmd and wasmvm mirrors, with a token of the CI bot app
+# Lets Go fetch the confidential security fixes (private until 2026-12-01), which go.mod takes from our
+# private mirrors axelarnetwork/wasmd-private, wasmvm-private and cosmos-sdk-private.
+# Use it right after the checkout in every job that downloads Go modules. Remove it, together with the
+# replaces in go.mod, once the fixes are public.
+name: Private Go modules
+description: Gives Go read access to the private wasmd, wasmvm and cosmos-sdk mirrors, with a token of the CI bot app
 inputs:
   app-id:
     description: Id of the CI bot GitHub App (secret BOT_APP_ID)
@@ -21,7 +21,7 @@ runs:
         app-id: ${{ inputs.app-id }}
         private-key: ${{ inputs.private-key }}
         owner: axelarnetwork
-        repositories: wasmd-private,wasmvm-private
+        repositories: wasmd-private,wasmvm-private,cosmos-sdk-private
         permission-contents: read
 
     - name: Configure Go and git for the private mirrors
@@ -30,6 +30,7 @@ runs:
         TOKEN: ${{ steps.token.outputs.token }}
       run: |
         # GOPRIVATE: fetch these modules directly from git and do not look them up in the public checksum database
-        echo "GOPRIVATE=github.com/axelarnetwork/wasmd-private,github.com/axelarnetwork/wasmvm-private" >> "$GITHUB_ENV"
+        echo "GOPRIVATE=github.com/axelarnetwork/wasmd-private,github.com/axelarnetwork/wasmvm-private,github.com/axelarnetwork/cosmos-sdk-private" >> "$GITHUB_ENV"
         git config --global url."https://x-access-token:${TOKEN}@github.com/axelarnetwork/wasmd-private".insteadOf "https://github.com/axelarnetwork/wasmd-private"
         git config --global url."https://x-access-token:${TOKEN}@github.com/axelarnetwork/wasmvm-private".insteadOf "https://github.com/axelarnetwork/wasmvm-private"
+        git config --global url."https://x-access-token:${TOKEN}@github.com/axelarnetwork/cosmos-sdk-private".insteadOf "https://github.com/axelarnetwork/cosmos-sdk-private"

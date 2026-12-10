@@ -19,8 +19,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
 
-      - name: Give Go access to the private CosmWasm hotfix modules
-        uses: ./.github/actions/private-wasm-modules
+      - name: Give Go access to the private security fix modules
+        uses: ./.github/actions/private-go-modules
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
