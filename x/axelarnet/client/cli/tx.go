@@ -69,7 +69,12 @@ func GetCmdAddCosmosBasedChain() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add-cosmos-based-chain [name] [address prefix] [ibc path] [native asset]...",
 		Short: "Add a new cosmos based chain",
-		Args:  cobra.MinimumNArgs(3),
+		Long: `Add a new cosmos based chain.
+
+The IBC path has the form transfer/channel-N and must name a channel on the transfer port that
+already exists and is open on this chain. Submit the chain registration after the channel handshake
+with the counterparty has completed, not before.`,
+		Args: cobra.MinimumNArgs(3),
 	}
 
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {

@@ -2,6 +2,14 @@
 
 Add a new cosmos based chain
 
+### Synopsis
+
+Add a new cosmos based chain.
+
+The IBC path has the form transfer/channel-N and must name a channel on the transfer port that
+already exists and is open on this chain. Submit the chain registration after the channel handshake
+with the counterparty has completed, not before.
+
 ```
 axelard tx axelarnet add-cosmos-based-chain [name] [address prefix] [ibc path] [native asset]... [flags]
 ```

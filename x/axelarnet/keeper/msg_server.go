@@ -3,11 +3,12 @@ package keeper
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/query"
+	ibctransfertypes "github.com/cosmos/ibc-go/v10/modules/apps/transfer/types"
+	channeltypes "github.com/cosmos/ibc-go/v10/modules/core/04-channel/types"
 
 	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/events"
@@ -127,6 +128,10 @@ func (s msgServer) AddCosmosBasedChain(c context.Context, req *types.AddCosmosBa
 		return nil, fmt.Errorf("ibc path %s is already registered for chain %s", req.IBCPath, chain)
 	}
 
+	if err := s.validateIBCPathIsBound(ctx, req.IBCPath); err != nil {
+		return nil, err
+	}
+
 	chain := nexus.Chain{
 		Name:                  req.CosmosChain,
 		KeyType:               tss.None,
@@ -155,6 +160,31 @@ func (s msgServer) AddCosmosBasedChain(c context.Context, req *types.AddCosmosBa
 	}
 
 	return &types.AddCosmosBasedChainResponse{}, nil
+}
+
+// validateIBCPathIsBound checks that the given IBC path points at a channel on the ICS20 transfer
+// port that already exists and is open. ICS20 only sends and receives on the transfer port, so a
+// channel on any other port could never carry traffic for the chain.
+func (s msgServer) validateIBCPathIsBound(ctx sdk.Context, ibcPath string) error {
+	portID, channelID, err := types.ParseIBCPath(ibcPath)
+	if err != nil {
+		return err
+	}
+
+	if portID != ibctransfertypes.PortID {
+		return fmt.Errorf("IBC path %s must use port %s", ibcPath, ibctransfertypes.PortID)
+	}
+
+	channel, found := s.GetChannel(ctx, portID, channelID)
+	if !found {
+		return fmt.Errorf("channel %s on port %s does not exist", channelID, portID)
+	}
+
+	if channel.State != channeltypes.OPEN {
+		return fmt.Errorf("channel %s on port %s is in state %s, expected %s", channelID, portID, channel.State, channeltypes.OPEN)
+	}
+
+	return nil
 }
 
 // RegisterAsset handles register an asset to a cosmos based chain
@@ -200,12 +230,11 @@ func (s msgServer) RouteIBCTransfers(c context.Context, _ *types.RouteIBCTransfe
 			continue
 		}
 
-		pathSplit := strings.SplitN(path, "/", 2)
-		if len(pathSplit) != 2 {
+		portID, channelID, err := types.ParseIBCPath(path)
+		if err != nil {
 			s.Logger(ctx).Error(fmt.Sprintf("invalid path %s for chain %s", path, chain.Name))
 			continue
 		}
-		portID, channelID := pathSplit[0], pathSplit[1]
 
 		transferLimit := s.Keeper.GetTransferLimit(ctx)
 		pageRequest := &query.PageRequest{
