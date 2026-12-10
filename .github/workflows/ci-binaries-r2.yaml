@@ -41,12 +41,6 @@ jobs:
                 submodules: recursive
                 ref: ${{ steps.get-checkout-ref.outputs.ref }}
 
-            - name: Give Go access to the private security fix modules
-              uses: ./axelar-core/.github/actions/private-go-modules
-              with:
-                app-id: ${{ secrets.BOT_APP_ID }}
-                private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
             - name: Build axelard binary with version and commit hash
               id: build-binary
               run: |

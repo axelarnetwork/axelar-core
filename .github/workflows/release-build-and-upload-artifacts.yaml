@@ -35,12 +35,6 @@ jobs:
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
 
-      - name: Give Go access to the private security fix modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
       - name: Set up ssh agent
         uses: webfactory/ssh-agent@cb8b21017acfd319f0f4eb320ae495f22c36d0a7 # v0.5.2
         with:
@@ -60,12 +54,6 @@ jobs:
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
-
-      # make stages the private security fix modules for the Docker build, which needs Go
-      - name: Setup Golang with cache
-        uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
-        with:
-          go-version: 1.26
 
       - name: Build and push docker images
         run: |
@@ -152,12 +140,6 @@ jobs:
           fetch-depth: '0'
           ref: ${{ github.event.inputs.tag }}
           submodules: recursive
-
-      - name: Give Go access to the private security fix modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
 
       - name: Setup Golang with cache
         uses: magnetikonline/action-golang-cache@401702e21cff5562276de84c15d7b083bc22e79f # v2
