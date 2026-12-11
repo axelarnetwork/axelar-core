@@ -9,7 +9,6 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
 	appParams "github.com/axelarnetwork/axelar-core/app/params"
@@ -49,7 +48,7 @@ func TestBatching(t *testing.T) {
 			return votetypes.NewVoteRequest(sender, vote.PollID(rand.PosI64()), evmTypes.NewVoteEvents(nexus.ChainName(rand.NormalizedStr(3))))
 		}, int(rand2.I64Between(2, 10)))
 
-		msgServer = keeper.NewMsgServer(msgServiceRouter, encCfg.Codec, fakeUpgradeKeeper{})
+		msgServer = keeper.NewMsgServer(msgServiceRouter, encCfg.Codec)
 	})
 
 	withBatchRequest := func() GivenStatement {
@@ -221,63 +220,6 @@ func TestBatching(t *testing.T) {
 		).
 		Run(t)
 }
-
-// TestBatching_LegacyResponses pins the responses of chains that ran a release before deterministic responses: they
-// must stay byte for byte what that release wrote, so every later binary can still replay their blocks
-func TestBatching_LegacyResponses(t *testing.T) {
-	encCfg := appParams.MakeEncodingConfig()
-	sender := rand.AccAddr()
-	batch := types.NewBatchRequest(sender, []sdk.Msg{
-		votetypes.NewVoteRequest(sender, vote.PollID(rand.PosI64()), evmTypes.NewVoteEvents(nexus.ChainName(rand.NormalizedStr(3)))),
-	})
-	runBatch := func(t *testing.T, router *bam.MsgServiceRouter) *types.BatchResponse {
-		server := keeper.NewMsgServer(router, encCfg.Codec, legacyUpgrades)
-		res, err := server.Batch(sdk.WrapSDKContext(rand2.Context(fake.NewMultiStore(), t).WithChainID(legacyChainID)), batch)
-		require.NoError(t, err)
-		require.Len(t, res.Responses, 1)
-		return res
-	}
-
-	t.Run("a failed message keeps its full error text", func(t *testing.T) {
-		router := bam.NewMsgServiceRouter()
-		registerTestService(router, func(context.Context, interface{}) (interface{}, error) {
-			return &sdk.Result{}, sdkerrors.ErrInvalidRequest.Wrapf("got %p", new(int))
-		})
-
-		res := runBatch(t, router)
-		assert.Regexp(t, `^execution failed: got 0x[0-9a-f]+: invalid request$`, res.Responses[0].GetErr())
-	})
-
-	t.Run("a successful message keeps its events in the response", func(t *testing.T) {
-		router := bam.NewMsgServiceRouter()
-		registerTestService(router, func(ctx context.Context, _ interface{}) (interface{}, error) {
-			sdk.UnwrapSDKContext(ctx).EventManager().EmitEvents(sdk.Events{sdk.NewEvent("executed")})
-			return &votetypes.VoteResponse{}, nil
-		})
-
-		res := runBatch(t, router)
-		require.NotNil(t, res.Responses[0].GetResult())
-		require.Len(t, res.Responses[0].GetResult().Events, 1)
-		assert.Equal(t, "executed", res.Responses[0].GetResult().Events[0].Type)
-	})
-
-	t.Run("a message without a handler keeps the legacy error text", func(t *testing.T) {
-		res := runBatch(t, bam.NewMsgServiceRouter())
-		assert.Equal(t, "unrecognized message type: /axelar.vote.v1beta1.VoteRequest", res.Responses[0].GetErr())
-	})
-}
-
-// fakeUpgradeKeeper returns the given done upgrade heights
-type fakeUpgradeKeeper map[string]int64
-
-func (f fakeUpgradeKeeper) GetDoneHeight(_ context.Context, name string) (int64, error) {
-	return f[name], nil
-}
-
-// legacyChainID ran the v1.6 upgrade with v1.6.0/v1.6.1 and has not executed v1.6.2, so it keeps the legacy responses
-const legacyChainID = "devnet-amplifier"
-
-var legacyUpgrades = fakeUpgradeKeeper{"v1.6": 31_928_475}
 
 func eventAttribute(event sdk.Event, key string) string {
 	for _, attr := range event.Attributes {

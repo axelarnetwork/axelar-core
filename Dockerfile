@@ -35,18 +35,12 @@ RUN go mod download
 
 # Use a compatible libwasmvm
 # Alpine Linux requires static linking against muslc: https://github.com/CosmWasm/wasmd/blob/v0.34.1/INTEGRATION.md#prerequisites
-# wasmvm v2.3.7-rc.4 (our fork axelarnetwork/wasmvm) has no release assets: take the static library from the module
-# and check it against the checksums published with it
 RUN if [[ "${WASM}" == "true" ]]; then \
-    apk add --no-cache xz && \
-    unxz -c "$(go list -mod=readonly -m -f '{{.Dir}}' github.com/CosmWasm/wasmvm/v2)/internal/api/libwasmvm_muslc.${ARCH}.a.xz" \
-        > /lib/libwasmvm_muslc.${ARCH}.a && \
-    if [[ "${ARCH}" == "aarch64" ]]; then \
-        WASMVM_SHA256=96d9f70308186f19edcc7833e36973f5c291c973e0d18514cd21e2364bec73b0; \
-    else \
-        WASMVM_SHA256=31534059d50f28a6b8514193478dbae4a8b9c47fbaefae262c825e0aec015932; \
-    fi && \
-    echo "${WASMVM_SHA256}  /lib/libwasmvm_muslc.${ARCH}.a" | sha256sum -c; \
+    WASMVM_VERSION=$(grep 'github.com/CosmWasm/wasmvm' go.sum | grep -v '/go.mod' | head -1 | awk '{print $2}') && \
+    wget https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/libwasmvm_muslc.${ARCH}.a \
+        -O /lib/libwasmvm_muslc.${ARCH}.a && \
+    wget https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/checksums.txt -O /tmp/checksums.txt && \
+    sha256sum /lib/libwasmvm_muslc.${ARCH}.a | grep $(cat /tmp/checksums.txt | grep libwasmvm_muslc.${ARCH}.a | cut -d ' ' -f 1); \
     fi
 
 COPY . .
