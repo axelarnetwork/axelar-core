@@ -18,4 +18,9 @@ Bump level follows the release the change is headed for: `patch` for a bug fix o
 for a new feature or module, `major` for a breaking change. Nothing consumes these fragments
 programmatically, so the level is a hint to the release owner rather than an input to version selection.
 
+Start the description with `[State Machine Breaking]` when the change needs a coordinated upgrade: one that
+changes consensus (state, its transitions, gas, or the result of a transaction or block), so that nodes on
+the old and new binary would disagree and every validator has to switch at the same height. Node-local
+changes (`vald`, CLI, performance) leave it out.
+
 Purely internal changes (comments, test refactors, CI) do not need a fragment.
