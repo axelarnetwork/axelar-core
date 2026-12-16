@@ -17,6 +17,7 @@ import (
 	"github.com/axelarnetwork/axelar-core/testutils/fake"
 	"github.com/axelarnetwork/axelar-core/testutils/rand"
 	"github.com/axelarnetwork/axelar-core/utils"
+	"github.com/axelarnetwork/axelar-core/utils/events"
 	"github.com/axelarnetwork/axelar-core/x/multisig"
 	"github.com/axelarnetwork/axelar-core/x/multisig/exported"
 	exportedmock "github.com/axelarnetwork/axelar-core/x/multisig/exported/mock"
@@ -240,6 +241,152 @@ func TestEndBlocker(t *testing.T) {
 				assert.True(t, ctx.MultiStore().GetKVStore(storeKey).Has([]byte(healthyKeygen.Key.ID)))
 				assert.False(t, ctx.MultiStore().GetKVStore(storeKey).Has([]byte(failingKeygen.Key.ID)))
 				assert.Len(t, k.DeleteKeygenSessionCalls(), 2)
+			}).
+			Run(t, 20)
+
+		// the reward pool and the keeper below write to the store of the context they are given,
+		// so what a rolled-back cached context wrote is missing from ctx and what persisted is there
+		storeKey := store.NewKVStoreKey("keygen")
+		released := func(p sdk.ValAddress) []byte { return append([]byte("released/"), p...) }
+		cleared := func(p sdk.ValAddress) []byte { return append([]byte("cleared/"), p...) }
+		keySet := func(id exported.KeyID) []byte { return append([]byte("key/"), string(id)...) }
+		poolWritingTo := func(failRelease func(sdk.ValAddress) bool) func(sdk.Context, string) reward.RewardPool {
+			return func(poolCtx sdk.Context, _ string) reward.RewardPool {
+				return &rewardmock.RewardPoolMock{
+					ClearRewardsFunc: func(p sdk.ValAddress) {
+						poolCtx.MultiStore().GetKVStore(storeKey).Set(cleared(p), []byte{1})
+					},
+					ReleaseRewardsFunc: func(p sdk.ValAddress) error {
+						if failRelease(p) {
+							return fmt.Errorf("reward release failed")
+						}
+						poolCtx.MultiStore().GetKVStore(storeKey).Set(released(p), []byte{1})
+						return nil
+					},
+				}
+			}
+		}
+		completedSessions := func(sessions ...types.KeygenSession) func(sdk.Context, int64) []types.KeygenSession {
+			return func(_ sdk.Context, expiry int64) []types.KeygenSession {
+				if expiry != ctx.BlockHeight()+1 {
+					return nil
+				}
+
+				return sessions
+			}
+		}
+		has := func(key []byte) bool { return ctx.MultiStore().GetKVStore(storeKey).Has(key) }
+
+		givenKeepersAndCtx.
+			When("a completed keygen session whose last reward release fails after the others succeeded", func() {
+				keygenSession = types.KeygenSession{Key: typestestutils.Key(), State: exported.Completed}
+				k.GetKeygenSessionsByExpiryFunc = completedSessions(keygenSession)
+			}).
+			Then("roll back the rewards already released, keep the deletion and emit KeygenExpired", func(t *testing.T) {
+				participants := keygenSession.Key.GetParticipants()
+				last := participants[len(participants)-1]
+				rewarder.GetPoolFunc = poolWritingTo(func(p sdk.ValAddress) bool { return p.Equals(last) })
+				k.DeleteKeygenSessionFunc = func(sdk.Context, exported.KeyID) {}
+				k.SetKeyFunc = func(ctx sdk.Context, key types.Key) {
+					ctx.MultiStore().GetKVStore(storeKey).Set(keySet(key.ID), []byte{1})
+				}
+
+				assert.NotPanics(t, func() {
+					_, err := multisig.EndBlocker(ctx, k, rewarder)
+					assert.NoError(t, err)
+				})
+
+				for _, p := range participants {
+					assert.False(t, has(released(p)), "release to %s must be rolled back", p)
+				}
+				assert.Empty(t, k.SetKeyCalls())
+				assert.False(t, has(keySet(keygenSession.GetKeyID())))
+				assert.Len(t, k.DeleteKeygenSessionCalls(), 1)
+				assert.True(t, hasEvent(ctx, &types.KeygenExpired{}))
+			}).
+			Run(t, 20)
+
+		givenKeepersAndCtx.
+			When("a completed keygen session whose key cannot be set after all rewards were released", func() {
+				keygenSession = types.KeygenSession{Key: typestestutils.Key(), State: exported.Completed}
+				k.GetKeygenSessionsByExpiryFunc = completedSessions(keygenSession)
+			}).
+			Then("roll back the key, the released rewards and the KeygenCompleted event", func(t *testing.T) {
+				rewarder.GetPoolFunc = poolWritingTo(func(sdk.ValAddress) bool { return false })
+				k.DeleteKeygenSessionFunc = func(sdk.Context, exported.KeyID) {}
+				k.SetKeyFunc = func(ctx sdk.Context, key types.Key) {
+					ctx.MultiStore().GetKVStore(storeKey).Set(keySet(key.ID), []byte{1})
+					events.Emit(ctx, types.NewKeygenCompleted(key.ID))
+					panic("set key failed")
+				}
+
+				assert.NotPanics(t, func() {
+					_, err := multisig.EndBlocker(ctx, k, rewarder)
+					assert.NoError(t, err)
+				})
+
+				assert.Len(t, k.SetKeyCalls(), 1)
+				assert.False(t, has(keySet(keygenSession.GetKeyID())))
+				for _, p := range keygenSession.Key.GetParticipants() {
+					assert.False(t, has(released(p)), "release to %s must be rolled back", p)
+				}
+				assert.False(t, hasEvent(ctx, &types.KeygenCompleted{}))
+				assert.True(t, hasEvent(ctx, &types.KeygenExpired{}))
+			}).
+			Run(t, 20)
+
+		givenKeepersAndCtx.
+			When("a completed keygen session with an invalid key, followed by a healthy one", func() {
+				invalidKey := typestestutils.Key()
+				participants := invalidKey.GetParticipants()
+				// two participants with the same public key make Key.ValidateBasic, and so Result(), fail
+				invalidKey.PubKeys[participants[1].String()] = invalidKey.PubKeys[participants[0].String()]
+
+				failingKeygen = types.KeygenSession{Key: invalidKey, State: exported.Completed}
+				healthyKeygen = types.KeygenSession{Key: typestestutils.Key(), State: exported.Completed}
+				k.GetKeygenSessionsByExpiryFunc = completedSessions(failingKeygen, healthyKeygen)
+			}).
+			Then("recover from the panic in Result() and still set the healthy key", func(t *testing.T) {
+				rewarder.GetPoolFunc = poolWritingTo(func(sdk.ValAddress) bool { return false })
+				k.DeleteKeygenSessionFunc = func(sdk.Context, exported.KeyID) {}
+				k.SetKeyFunc = func(ctx sdk.Context, key types.Key) {
+					ctx.MultiStore().GetKVStore(storeKey).Set(keySet(key.ID), []byte{1})
+				}
+
+				assert.NotPanics(t, func() {
+					_, err := multisig.EndBlocker(ctx, k, rewarder)
+					assert.NoError(t, err)
+				})
+
+				assert.False(t, has(keySet(failingKeygen.GetKeyID())))
+				assert.True(t, has(keySet(healthyKeygen.GetKeyID())))
+				assert.Len(t, k.DeleteKeygenSessionCalls(), 2)
+				assert.True(t, hasEvent(ctx, &types.KeygenExpired{}))
+			}).
+			Run(t, 20)
+
+		givenKeepersAndCtx.
+			When("a completed keygen session with missing participants whose reward release fails", func() {
+				keygenSession = types.KeygenSession{Key: typestestutils.KeyWithMissingParticipants(), State: exported.Completed}
+				k.GetKeygenSessionsByExpiryFunc = completedSessions(keygenSession)
+			}).
+			Then("keep the cleared rewards of the missing participants", func(t *testing.T) {
+				rewarder.GetPoolFunc = poolWritingTo(func(sdk.ValAddress) bool { return true })
+				k.DeleteKeygenSessionFunc = func(sdk.Context, exported.KeyID) {}
+				k.SetKeyFunc = func(sdk.Context, types.Key) {}
+
+				assert.NotPanics(t, func() {
+					_, err := multisig.EndBlocker(ctx, k, rewarder)
+					assert.NoError(t, err)
+				})
+
+				missing := keygenSession.GetMissingParticipants()
+				assert.NotEmpty(t, missing)
+				for _, p := range missing {
+					assert.True(t, has(cleared(p)), "cleared rewards of %s must persist", p)
+				}
+				assert.Empty(t, k.SetKeyCalls())
+				assert.True(t, hasEvent(ctx, &types.KeygenExpired{}))
 			}).
 			Run(t, 20)
 	})
