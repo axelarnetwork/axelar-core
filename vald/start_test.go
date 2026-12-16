@@ -2,14 +2,25 @@ package vald
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	abci "github.com/cometbft/cometbft/abci/types"
+	sdkClient "github.com/cosmos/cosmos-sdk/client"
+	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/axelarnetwork/axelar-core/app"
+	"github.com/axelarnetwork/axelar-core/vald/config"
+	"github.com/axelarnetwork/axelar-core/vald/evm"
+	evmRPC "github.com/axelarnetwork/axelar-core/vald/evm/rpc"
+	evmTypes "github.com/axelarnetwork/axelar-core/x/evm/types"
 	"github.com/axelarnetwork/axelar-core/x/multisig/types"
 	tmEvents "github.com/axelarnetwork/tm-events/events"
 )
@@ -86,4 +97,93 @@ func TestEventFiltering(t *testing.T) {
 	// This was the bug: when using gogo/protobuf instead of gogoproto, proto.MessageName()
 	// returned empty strings, causing all filters to match all events
 	assert.False(t, signingMatches, "KeygenStarted event should NOT match SigningStarted filter")
+}
+
+// newEVMRPCServer returns a JSON-RPC server that answers eth_blockNumber and reports every transaction as not found.
+// While available is false it fails every request, like an endpoint behind a halted chain.
+func newEVMRPCServer(t *testing.T, available *atomic.Bool) *httptest.Server {
+	type request struct {
+		ID     json.RawMessage `json:"id"`
+		Method string          `json:"method"`
+	}
+	type response struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Result  any             `json:"result"`
+	}
+
+	respond := func(req request) response {
+		resp := response{JSONRPC: "2.0", ID: req.ID}
+		if req.Method == "eth_blockNumber" {
+			resp.Result = "0x64"
+		}
+		return resp
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !available.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+
+		w.Header().Set("Content-Type", "application/json")
+		var batch []request
+		if json.Unmarshal(body, &batch) == nil {
+			resps := make([]response, len(batch))
+			for i, req := range batch {
+				resps[i] = respond(req)
+			}
+			assert.NoError(t, json.NewEncoder(w).Encode(resps))
+			return
+		}
+
+		var req request
+		assert.NoError(t, json.Unmarshal(body, &req))
+		assert.NoError(t, json.NewEncoder(w).Encode(respond(req)))
+	}))
+	t.Cleanup(server.Close)
+
+	return server
+}
+
+func TestCreateEVMMgr_UnreachableEndpoint(t *testing.T) {
+	t.Cleanup(func() { cleanupCommands = nil })
+
+	var healthy, recovering atomic.Bool
+	healthy.Store(true)
+	healthyServer := newEVMRPCServer(t, &healthy)
+	recoveringServer := newEVMRPCServer(t, &recovering)
+
+	cfg := config.DefaultValdConfig()
+	cfg.EVMConfig = []evmTypes.EVMConfig{
+		{Name: "Ethereum", RPCAddr: healthyServer.URL, WithBridge: true, FinalityOverride: evmRPC.Confirmation},
+		{Name: "Avalanche", RPCAddr: "http://127.0.0.1:1", WithBridge: true, FinalityOverride: evmRPC.Confirmation},
+		{Name: "Polygon", RPCAddr: recoveringServer.URL, WithBridge: true, FinalityOverride: evmRPC.Confirmation},
+	}
+
+	var mgr *evm.Mgr
+	assert.NotPanics(t, func() { mgr = createEVMMgr(cfg, sdkClient.Context{}, nil, nil) })
+
+	txIDs := []common.Hash{common.HexToHash("0x01")}
+
+	receipts, err := mgr.GetTxReceiptsIfFinalized("Ethereum", txIDs, 1)
+	assert.NoError(t, err)
+	assert.ErrorIs(t, receipts[0].Err(), ethereum.NotFound, "chains with a working endpoint are served")
+
+	receipts, err = mgr.GetTxReceiptsIfFinalized("Avalanche", txIDs, 1)
+	assert.NoError(t, err)
+	assert.ErrorContains(t, receipts[0].Err(), "connection refused")
+
+	receipts, err = mgr.GetTxReceiptsIfFinalized("Polygon", txIDs, 1)
+	assert.NoError(t, err)
+	assert.ErrorContains(t, receipts[0].Err(), "Service Unavailable")
+
+	recovering.Store(true)
+
+	receipts, err = mgr.GetTxReceiptsIfFinalized("Polygon", txIDs, 1)
+	assert.NoError(t, err)
+	assert.ErrorIs(t, receipts[0].Err(), ethereum.NotFound, "the endpoint is used once it becomes reachable")
 }
