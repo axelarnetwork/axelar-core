@@ -92,7 +92,7 @@ func KeyWithMissingParticipants() types.Key {
 	}
 
 	for _, p := range missingParticipants {
-		delete(pubKeys, p.String())
+		delete(pubKeys, p.Address.String())
 	}
 
 	return types.Key{
