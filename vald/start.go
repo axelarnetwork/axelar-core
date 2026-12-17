@@ -444,21 +444,32 @@ func createEVMMgr(axelarCfg config.ValdConfig, cliCtx sdkClient.Context, b broad
 			log.Infof("`l1_chain_name` config is deprecated for EVM chain '%s'. Please remove it from your RPC config", config.Name)
 		}
 
-		client, err := createEVMClient(config)
-		if err != nil {
-			err = errorsmod.Wrap(err, fmt.Sprintf("failed to create an RPC connection for EVM chain %s. Verify your RPC config.", config.Name))
-			log.Error(err.Error())
-			panic(err)
+		connect := func() (evmRPC.Client, error) {
+			client, err := createEVMClient(config)
+			if err != nil {
+				err = errorsmod.Wrap(err, fmt.Sprintf("failed to create an RPC connection for EVM chain %s. Verify your RPC config.", config.Name))
+				log.Error(err.Error())
+				return nil, err
+			}
+
+			log.WithKeyVals("chain", config.Name, "url", config.RPCAddr).
+				Debugf("created JSON-RPC client of type %T", client)
+			log.Infof("successfully connected to EVM bridge for chain %s", chainName)
+
+			return client, nil
 		}
 
-		log.WithKeyVals("chain", config.Name, "url", config.RPCAddr).
-			Debugf("created JSON-RPC client of type %T", client)
+		// an endpoint that is unreachable at startup must not stop vald from serving the other chains,
+		// so if connecting fails here, it is retried whenever this chain's RPC is needed until it succeeds
+		client := evmRPC.NewLazyClient(connect)
+		if err := client.Connect(); err != nil {
+			log.Errorf("vald will keep retrying the RPC connection for EVM chain %s whenever it is needed", config.Name)
+		}
 
 		// clean up evmRPC connection on process shutdown
 		cleanupCommands = append(cleanupCommands, client.Close)
 
 		rpcs[chainName] = client
-		log.Infof("successfully connected to EVM bridge for chain %s", chainName)
 	})
 
 	return evm.NewMgr(rpcs, b, valAddr, cliCtx.FromAddress, evm.NewLatestFinalizedBlockCache())
