@@ -106,9 +106,9 @@ func SetGenesisGovCmd(defaultNodeHome string) *cobra.Command {
 
 	cmd.Flags().String(flags.FlagHome, defaultNodeHome, "node's home directory")
 	cmd.Flags().StringVar(&minDeposit, flagMinDeposit, "", "Minimum deposit for a proposal to enter voting period")
-	cmd.Flags().StringVar(&maxDepositPeriod, flagMaxDepositPeriod, "", "Maximum period for AXL holders to deposit on a proposal (time ns)")
-	cmd.Flags().StringVar(&votingPeriod, flagVotingPeriod, "", "Length of the voting period (time ns)")
-	cmd.Flags().StringVar(&exepeditedVotingPeriod, flagExpeditedVotingPeriod, "", "Length of the expedited voting period (time ns)")
+	cmd.Flags().StringVar(&maxDepositPeriod, flagMaxDepositPeriod, "", "Maximum period for AXL holders to deposit on a proposal (e.g., \"48h\")")
+	cmd.Flags().StringVar(&votingPeriod, flagVotingPeriod, "", "Length of the voting period (e.g., \"48h\")")
+	cmd.Flags().StringVar(&exepeditedVotingPeriod, flagExpeditedVotingPeriod, "", "Length of the expedited voting period (e.g., \"24h\")")
 
 	return cmd
 }
