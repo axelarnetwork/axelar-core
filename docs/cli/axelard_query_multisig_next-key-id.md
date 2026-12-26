@@ -1,6 +1,6 @@
 ## axelard query multisig next-key-id
 
-Returns the key ID assigned for the next rotation on a given chain and for the given key role
+Returns the key ID assigned for the next rotation on a given chain
 
 ```
 axelard query multisig next-key-id [chain] [flags]

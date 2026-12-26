@@ -67,7 +67,7 @@ func GetCmdKeyID() *cobra.Command {
 func GetCmdNextKeyID() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "next-key-id [chain]",
-		Short: "Returns the key ID assigned for the next rotation on a given chain and for the given key role",
+		Short: "Returns the key ID assigned for the next rotation on a given chain",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			clientCtx, err := client.GetClientQueryContext(cmd)
