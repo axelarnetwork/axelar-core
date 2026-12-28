@@ -46,7 +46,6 @@ type ChainKeeper interface {
 	GetTokenByteCode(ctx sdk.Context) []byte
 	SetGateway(ctx sdk.Context, address Address)
 	GetGatewayAddress(ctx sdk.Context) (Address, bool)
-	GetNetworkByID(ctx sdk.Context, id math.Int) (string, bool)
 	GetChainIDByNetwork(ctx sdk.Context, network string) (math.Int, bool)
 	GetVotingThreshold(ctx sdk.Context) utils.Threshold
 	GetMinVoterCount(ctx sdk.Context) int64

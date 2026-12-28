@@ -260,18 +260,6 @@ func (k chainKeeper) getSigner(ctx sdk.Context) evmTypes.EIP155Signer {
 	return evmTypes.NewEIP155Signer(chainID.BigInt())
 }
 
-// GetNetworkByID returns the network name for a given chain and network ID
-func (k chainKeeper) GetNetworkByID(ctx sdk.Context, id math.Int) (string, bool) {
-	p := k.GetParams(ctx)
-	for _, n := range p.Networks {
-		if n.Id == id {
-			return n.Name, true
-		}
-	}
-
-	return "", false
-}
-
 // GetChainIDByNetwork returns the network name for a given chain and network name
 func (k chainKeeper) GetChainIDByNetwork(ctx sdk.Context, network string) (math.Int, bool) {
 	if network == "" {
