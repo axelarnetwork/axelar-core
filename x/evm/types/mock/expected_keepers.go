@@ -1548,9 +1548,6 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //			GetNetworkFunc: func(ctx sdk.Context) string {
 //				panic("mock out the GetNetwork method")
 //			},
-//			GetNetworkByIDFunc: func(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool) {
-//				panic("mock out the GetNetworkByID method")
-//			},
 //			GetParamsFunc: func(ctx sdk.Context) types.Params {
 //				panic("mock out the GetParams method")
 //			},
@@ -1665,9 +1662,6 @@ type ChainKeeperMock struct {
 
 	// GetNetworkFunc mocks the GetNetwork method.
 	GetNetworkFunc func(ctx sdk.Context) string
-
-	// GetNetworkByIDFunc mocks the GetNetworkByID method.
-	GetNetworkByIDFunc func(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool)
 
 	// GetParamsFunc mocks the GetParams method.
 	GetParamsFunc func(ctx sdk.Context) types.Params
@@ -1845,13 +1839,6 @@ type ChainKeeperMock struct {
 			// Ctx is the ctx argument value.
 			Ctx sdk.Context
 		}
-		// GetNetworkByID holds details about calls to the GetNetworkByID method.
-		GetNetworkByID []struct {
-			// Ctx is the ctx argument value.
-			Ctx sdk.Context
-			// ID is the id argument value.
-			ID cosmossdk_io_math.Int
-		}
 		// GetParams holds details about calls to the GetParams method.
 		GetParams []struct {
 			// Ctx is the ctx argument value.
@@ -1963,7 +1950,6 @@ type ChainKeeperMock struct {
 	lockGetMinVoterCount              sync.RWMutex
 	lockGetName                       sync.RWMutex
 	lockGetNetwork                    sync.RWMutex
-	lockGetNetworkByID                sync.RWMutex
 	lockGetParams                     sync.RWMutex
 	lockGetPendingCommands            sync.RWMutex
 	lockGetRequiredConfirmationHeight sync.RWMutex
@@ -2697,42 +2683,6 @@ func (mock *ChainKeeperMock) GetNetworkCalls() []struct {
 	mock.lockGetNetwork.RLock()
 	calls = mock.calls.GetNetwork
 	mock.lockGetNetwork.RUnlock()
-	return calls
-}
-
-// GetNetworkByID calls GetNetworkByIDFunc.
-func (mock *ChainKeeperMock) GetNetworkByID(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool) {
-	if mock.GetNetworkByIDFunc == nil {
-		panic("ChainKeeperMock.GetNetworkByIDFunc: method is nil but ChainKeeper.GetNetworkByID was just called")
-	}
-	callInfo := struct {
-		Ctx sdk.Context
-		ID  cosmossdk_io_math.Int
-	}{
-		Ctx: ctx,
-		ID:  id,
-	}
-	mock.lockGetNetworkByID.Lock()
-	mock.calls.GetNetworkByID = append(mock.calls.GetNetworkByID, callInfo)
-	mock.lockGetNetworkByID.Unlock()
-	return mock.GetNetworkByIDFunc(ctx, id)
-}
-
-// GetNetworkByIDCalls gets all the calls that were made to GetNetworkByID.
-// Check the length with:
-//
-//	len(mockedChainKeeper.GetNetworkByIDCalls())
-func (mock *ChainKeeperMock) GetNetworkByIDCalls() []struct {
-	Ctx sdk.Context
-	ID  cosmossdk_io_math.Int
-} {
-	var calls []struct {
-		Ctx sdk.Context
-		ID  cosmossdk_io_math.Int
-	}
-	mock.lockGetNetworkByID.RLock()
-	calls = mock.calls.GetNetworkByID
-	mock.lockGetNetworkByID.RUnlock()
 	return calls
 }
 
