@@ -102,12 +102,12 @@ func (store KVStore) GetNew(key key.Key, value codec.ProtoMarshaler) bool {
 	return true
 }
 
-// GetRawNew returns the raw bytes stored under the given key. Returns nil with key does not exist.
+// GetRawNew returns the raw bytes stored under the given key. Returns nil if the key does not exist.
 func (store KVStore) GetRawNew(key key.Key) []byte {
 	return store.KVStore.Get(key.Bytes())
 }
 
-// GetRaw returns the raw bytes stored under the given key. Returns nil with key does not exist.
+// GetRaw returns the raw bytes stored under the given key. Returns nil if the key does not exist.
 // Deprecated: use GetRawNew instead
 func (store KVStore) GetRaw(key Key) []byte {
 	return store.KVStore.Get(key.AsKey())
@@ -119,7 +119,7 @@ func (store KVStore) Has(key Key) bool {
 	return store.KVStore.Has(key.AsKey())
 }
 
-// HasNew deletes the value stored under the given key, if it exists
+// HasNew returns true if the key exists
 func (store KVStore) HasNew(k key.Key) bool {
 	return store.KVStore.Has(k.Bytes())
 }
