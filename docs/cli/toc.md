@@ -132,6 +132,8 @@
       - [grant [granter] [grantee]](axelard_query_feegrant_grant.md) - Query details of a single grant
       - [grants-by-grantee [grantee]](axelard_query_feegrant_grants-by-grantee.md) - Query all grants of a grantee
       - [grants-by-granter [granter]](axelard_query_feegrant_grants-by-granter.md) - Query all grants by a granter
+    - [feepolicy](axelard_query_feepolicy.md) - Querying commands for the feepolicy module
+      - [params](axelard_query_feepolicy_params.md) - Returns the params for the feepolicy module
     - [gov](axelard_query_gov.md) - Querying commands for the gov module
       - [constitution](axelard_query_gov_constitution.md) - Query the current chain constitution
       - [deposit [proposal-id] [depositer-addr]](axelard_query_gov_deposit.md) - Query details of a deposit
@@ -198,7 +200,7 @@
       - [key [key-id]](axelard_query_multisig_key.md) - Returns the key of the given ID
       - [key-id [chain]](axelard_query_multisig_key-id.md) - Returns the key ID assigned to a given chain
       - [keygen-session [key-id]](axelard_query_multisig_keygen-session.md) - Returns the keygen session info for the given key ID
-      - [next-key-id [chain]](axelard_query_multisig_next-key-id.md) - Returns the key ID assigned for the next rotation on a given chain and for the given key role
+      - [next-key-id [chain]](axelard_query_multisig_next-key-id.md) - Returns the key ID assigned for the next rotation on a given chain
       - [params](axelard_query_multisig_params.md) - Returns the params for the multisig module
     - [nexus](axelard_query_nexus.md) - Querying commands for the nexus module
       - [assets [chain]](axelard_query_nexus_assets.md) - Returns the registered assets of a chain
@@ -216,6 +218,7 @@
       - [subspaces](axelard_query_params_subspaces.md) - Query for all registered subspaces and all keys for a subspace
     - [permission](axelard_query_permission.md) - Querying commands for the permission module
       - [governance-key](axelard_query_permission_governance-key.md) - Returns the governance key
+      - [is-paused](axelard_query_permission_is-paused.md) - Returns whether the chain is under an emergency pause and at which level
       - [params](axelard_query_permission_params.md) - Returns the params for the permission module
     - [reward](axelard_query_reward.md) - Querying commands for the reward module
       - [inflation-rate](axelard_query_reward_inflation-rate.md) - Returns the inflation rate on the network. If a validator is provided, query the inflation rate for that validator.
@@ -342,6 +345,8 @@
       - [grant [granter_key_or_address] [grantee]](axelard_tx_feegrant_grant.md) - Grant Fee allowance to an address
       - [prune](axelard_tx_feegrant_prune.md) - Prune expired allowances
       - [revoke [granter] [grantee]](axelard_tx_feegrant_revoke.md) - Revoke a fee grant
+    - [feepolicy](axelard_tx_feepolicy.md) - Transactions commands for the feepolicy module
+      - [update-params](axelard_tx_feepolicy_update-params.md) - Execute the UpdateParams RPC method
     - [gov](axelard_tx_gov.md) - Governance transactions subcommands
       - [cancel-proposal [proposal-id]](axelard_tx_gov_cancel-proposal.md) - Cancel governance proposal before the voting period ends. Must be signed by the proposal creator.
       - [deposit [proposal-id] [deposit]](axelard_tx_gov_deposit.md) - Deposit tokens for an active proposal
@@ -383,7 +388,10 @@
       - [retry-failed-message [message-id]](axelard_tx_nexus_retry-failed-message.md) - retry routing a failed general message
     - [permission](axelard_tx_permission.md) - permission transactions subcommands
       - [deregister-controller [controller]](axelard_tx_permission_deregister-controller.md) - Deregister controller account
+      - [halt-chain [reason]](axelard_tx_permission_halt-chain.md) - Schedule an upgrade plan at the next block height so that every node stops before executing it
+      - [pause [reason]](axelard_tx_permission_pause.md) - Pause the chain: only the messages allowlisted for the pause level are accepted until it is unpaused
       - [register-controller [controller]](axelard_tx_permission_register-controller.md) - Register controller account
+      - [unpause [reason]](axelard_tx_permission_unpause.md) - Lift the emergency pause
       - [update-governance-key [threshold] \[[pubKey]...\]](axelard_tx_permission_update-governance-key.md) - Update the multisig governance key for axelar network
     - [reward](axelard_tx_reward.md) - Transactions commands for the reward module
       - [refund-msg](axelard_tx_reward_refund-msg.md) - Execute the RefundMsg RPC method

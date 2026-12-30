@@ -1,9 +1,7 @@
 package keeper
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 
 	errorsmod "cosmossdk.io/errors"
 	"github.com/cosmos/cosmos-sdk/baseapp"
@@ -11,6 +9,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/events"
 	"github.com/axelarnetwork/axelar-core/x/auxiliary/types"
 )
@@ -22,46 +21,40 @@ type msgServer struct {
 	cdc    codec.Codec
 }
 
+// NewMsgServer returns the auxiliary msg server
 func NewMsgServer(msgServiceRouter *baseapp.MsgServiceRouter, cdc codec.Codec) types.MsgServiceServer {
 	return msgServer{
-		msgServiceRouter,
-		cdc,
+		router: msgServiceRouter,
+		cdc:    cdc,
 	}
 }
 
 func (s msgServer) Batch(c context.Context, req *types.BatchRequest) (*types.BatchResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
 
-	signers, _, err := s.cdc.GetMsgV1Signers(req)
-	if err != nil {
+	messages := req.UnwrapMessages()
+
+	if err := utils.RequireSameSigner(s.cdc, req, messages); err != nil {
 		return nil, err
 	}
 
 	var results []types.BatchResponse_Response
 
-	for i, message := range req.UnwrapMessages() {
-		msgSigners, _, err := s.cdc.GetMsgV1Signers(message)
-		if err != nil {
-			return nil, err
-		}
-
-		if !equalSigners(signers, msgSigners) {
-			return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "message signer mismatch")
-		}
-
+	for i, message := range messages {
 		var batchResponse types.BatchResponse_Response
 
 		cacheCtx, writeCache := ctx.CacheContext()
 		res, err := s.processMessage(cacheCtx, message)
 		if err != nil {
-			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Err{Err: err.Error()}}
+			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Err{Err: utils.ABCIErrorString(err)}}
 
 			events.Emit(ctx, &types.BatchedMessageFailed{
 				Index: int32(i),
 				Error: err.Error(),
 			})
 		} else {
-			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Result{Result: res}}
+			result := &sdk.Result{Data: res.Data, MsgResponses: res.MsgResponses}
+			batchResponse = types.BatchResponse_Response{Res: &types.BatchResponse_Response_Result{Result: result}}
 
 			writeCache()
 			ctx.EventManager().EmitEvents(res.GetEvents())
@@ -78,28 +71,13 @@ func (s msgServer) Batch(c context.Context, req *types.BatchRequest) (*types.Bat
 func (s msgServer) processMessage(ctx sdk.Context, message sdk.Msg) (*sdk.Result, error) {
 	handler := s.router.Handler(message)
 	if handler == nil {
-		return nil, fmt.Errorf("unrecognized message type: %s", sdk.MsgTypeURL(message))
+		return nil, errorsmod.Wrapf(sdkerrors.ErrUnknownRequest, "unrecognized message type: %s", sdk.MsgTypeURL(message))
 	}
 
 	res, err := handler(ctx, message)
 	if err != nil {
-		return nil, fmt.Errorf("execution failed: %s", err)
+		return nil, errorsmod.Wrap(err, "execution failed")
 	}
 
 	return res, nil
-}
-
-// equalSigners checks the equality of two slices of sdk  address bytes
-func equalSigners(first, second [][]byte) bool {
-	if len(first) != len(second) {
-		return false
-	}
-
-	for i := range first {
-		if !bytes.Equal(first[i], second[i]) {
-			return false
-		}
-	}
-
-	return true
 }

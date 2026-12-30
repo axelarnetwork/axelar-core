@@ -58,7 +58,7 @@ const (
 
 // MaxEventsPerVote limits the number of events in a single VoteEvents to prevent
 // memory exhaustion from large vote payloads being repeatedly loaded during poll processing.
-const MaxEventsPerVote = 500
+const MaxEventsPerVote = 75
 
 func validateBurnerCode(burnerCode []byte) error {
 	burnerCodeHash := crypto.Keccak256Hash(burnerCode).Hex()
@@ -849,6 +849,26 @@ func packArguments(chainID math.Int, commandIDs []CommandID, commands []CommandT
 	}
 
 	return result, nil
+}
+
+// DefaultCommandBatchSizeLimit bounds the ABI-encoded size, in bytes, of a command
+// batch's data payload. EVM nodes in the go-ethereum family reject any transaction larger than
+// txMaxSize = 128 KB at mempool admission. 110000 leaves some headroom.
+const DefaultCommandBatchSizeLimit = 110000
+
+// CommandBatchDataBaseSize is the N-independent part of packArguments' ABI encoding.
+const CommandBatchDataBaseSize = 4*32 + 3*32
+
+func (m Command) MarginalBatchDataSize() int {
+	// commandIDs element: one static bytes32 word.
+	// commands element (string) and commandParams element (bytes)
+	return 32 +
+		64 + roundUpTo32(len(m.Type.String())) +
+		64 + roundUpTo32(len(m.Params))
+}
+
+func roundUpTo32(n int) int {
+	return (n + 31) / 32 * 32
 }
 
 // ValidateBasic does stateless validation of the object

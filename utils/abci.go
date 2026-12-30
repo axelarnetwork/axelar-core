@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/log"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/go-errors/errors"
@@ -13,6 +14,12 @@ import (
 // Logger wraps keepers which expose a Logger method
 type Logger interface {
 	Logger(ctx sdk.Context) log.Logger
+}
+
+// ABCIErrorString returns a description of err that is safe to put into a message response.
+func ABCIErrorString(err error) string {
+	codespace, code, _ := errorsmod.ABCIInfo(err, false)
+	return fmt.Sprintf("codespace: %s, code: %d", codespace, code)
 }
 
 // RunCached wraps the given function, handles error/panic and rolls back the state if necessary

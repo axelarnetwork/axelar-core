@@ -1485,6 +1485,9 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //
 //		// make and configure a mocked types.ChainKeeper
 //		mockedChainKeeper := &ChainKeeperMock{
+//			ConfirmedEventQueueExceedsFunc: func(ctx sdk.Context, size int64) bool {
+//				panic("mock out the ConfirmedEventQueueExceeds method")
+//			},
 //			CreateERC20TokenFunc: func(ctx sdk.Context, asset string, details types.TokenDetails, address types.Address) (types.ERC20Token, error) {
 //				panic("mock out the CreateERC20Token method")
 //			},
@@ -1545,9 +1548,6 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //			GetNetworkFunc: func(ctx sdk.Context) string {
 //				panic("mock out the GetNetwork method")
 //			},
-//			GetNetworkByIDFunc: func(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool) {
-//				panic("mock out the GetNetworkByID method")
-//			},
 //			GetParamsFunc: func(ctx sdk.Context) types.Params {
 //				panic("mock out the GetParams method")
 //			},
@@ -1600,6 +1600,9 @@ var _ types.ChainKeeper = &ChainKeeperMock{}
 //
 //	}
 type ChainKeeperMock struct {
+	// ConfirmedEventQueueExceedsFunc mocks the ConfirmedEventQueueExceeds method.
+	ConfirmedEventQueueExceedsFunc func(ctx sdk.Context, size int64) bool
+
 	// CreateERC20TokenFunc mocks the CreateERC20Token method.
 	CreateERC20TokenFunc func(ctx sdk.Context, asset string, details types.TokenDetails, address types.Address) (types.ERC20Token, error)
 
@@ -1660,9 +1663,6 @@ type ChainKeeperMock struct {
 	// GetNetworkFunc mocks the GetNetwork method.
 	GetNetworkFunc func(ctx sdk.Context) string
 
-	// GetNetworkByIDFunc mocks the GetNetworkByID method.
-	GetNetworkByIDFunc func(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool)
-
 	// GetParamsFunc mocks the GetParams method.
 	GetParamsFunc func(ctx sdk.Context) types.Params
 
@@ -1710,6 +1710,13 @@ type ChainKeeperMock struct {
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// ConfirmedEventQueueExceeds holds details about calls to the ConfirmedEventQueueExceeds method.
+		ConfirmedEventQueueExceeds []struct {
+			// Ctx is the ctx argument value.
+			Ctx sdk.Context
+			// Size is the size argument value.
+			Size int64
+		}
 		// CreateERC20Token holds details about calls to the CreateERC20Token method.
 		CreateERC20Token []struct {
 			// Ctx is the ctx argument value.
@@ -1832,13 +1839,6 @@ type ChainKeeperMock struct {
 			// Ctx is the ctx argument value.
 			Ctx sdk.Context
 		}
-		// GetNetworkByID holds details about calls to the GetNetworkByID method.
-		GetNetworkByID []struct {
-			// Ctx is the ctx argument value.
-			Ctx sdk.Context
-			// ID is the id argument value.
-			ID cosmossdk_io_math.Int
-		}
 		// GetParams holds details about calls to the GetParams method.
 		GetParams []struct {
 			// Ctx is the ctx argument value.
@@ -1929,6 +1929,7 @@ type ChainKeeperMock struct {
 			Params types.Params
 		}
 	}
+	lockConfirmedEventQueueExceeds    sync.RWMutex
 	lockCreateERC20Token              sync.RWMutex
 	lockCreateNewBatchToSign          sync.RWMutex
 	lockDeleteUnsignedCommandBatchID  sync.RWMutex
@@ -1949,7 +1950,6 @@ type ChainKeeperMock struct {
 	lockGetMinVoterCount              sync.RWMutex
 	lockGetName                       sync.RWMutex
 	lockGetNetwork                    sync.RWMutex
-	lockGetNetworkByID                sync.RWMutex
 	lockGetParams                     sync.RWMutex
 	lockGetPendingCommands            sync.RWMutex
 	lockGetRequiredConfirmationHeight sync.RWMutex
@@ -1965,6 +1965,42 @@ type ChainKeeperMock struct {
 	lockSetGateway                    sync.RWMutex
 	lockSetLatestSignedCommandBatchID sync.RWMutex
 	lockSetParams                     sync.RWMutex
+}
+
+// ConfirmedEventQueueExceeds calls ConfirmedEventQueueExceedsFunc.
+func (mock *ChainKeeperMock) ConfirmedEventQueueExceeds(ctx sdk.Context, size int64) bool {
+	if mock.ConfirmedEventQueueExceedsFunc == nil {
+		panic("ChainKeeperMock.ConfirmedEventQueueExceedsFunc: method is nil but ChainKeeper.ConfirmedEventQueueExceeds was just called")
+	}
+	callInfo := struct {
+		Ctx  sdk.Context
+		Size int64
+	}{
+		Ctx:  ctx,
+		Size: size,
+	}
+	mock.lockConfirmedEventQueueExceeds.Lock()
+	mock.calls.ConfirmedEventQueueExceeds = append(mock.calls.ConfirmedEventQueueExceeds, callInfo)
+	mock.lockConfirmedEventQueueExceeds.Unlock()
+	return mock.ConfirmedEventQueueExceedsFunc(ctx, size)
+}
+
+// ConfirmedEventQueueExceedsCalls gets all the calls that were made to ConfirmedEventQueueExceeds.
+// Check the length with:
+//
+//	len(mockedChainKeeper.ConfirmedEventQueueExceedsCalls())
+func (mock *ChainKeeperMock) ConfirmedEventQueueExceedsCalls() []struct {
+	Ctx  sdk.Context
+	Size int64
+} {
+	var calls []struct {
+		Ctx  sdk.Context
+		Size int64
+	}
+	mock.lockConfirmedEventQueueExceeds.RLock()
+	calls = mock.calls.ConfirmedEventQueueExceeds
+	mock.lockConfirmedEventQueueExceeds.RUnlock()
+	return calls
 }
 
 // CreateERC20Token calls CreateERC20TokenFunc.
@@ -2647,42 +2683,6 @@ func (mock *ChainKeeperMock) GetNetworkCalls() []struct {
 	mock.lockGetNetwork.RLock()
 	calls = mock.calls.GetNetwork
 	mock.lockGetNetwork.RUnlock()
-	return calls
-}
-
-// GetNetworkByID calls GetNetworkByIDFunc.
-func (mock *ChainKeeperMock) GetNetworkByID(ctx sdk.Context, id cosmossdk_io_math.Int) (string, bool) {
-	if mock.GetNetworkByIDFunc == nil {
-		panic("ChainKeeperMock.GetNetworkByIDFunc: method is nil but ChainKeeper.GetNetworkByID was just called")
-	}
-	callInfo := struct {
-		Ctx sdk.Context
-		ID  cosmossdk_io_math.Int
-	}{
-		Ctx: ctx,
-		ID:  id,
-	}
-	mock.lockGetNetworkByID.Lock()
-	mock.calls.GetNetworkByID = append(mock.calls.GetNetworkByID, callInfo)
-	mock.lockGetNetworkByID.Unlock()
-	return mock.GetNetworkByIDFunc(ctx, id)
-}
-
-// GetNetworkByIDCalls gets all the calls that were made to GetNetworkByID.
-// Check the length with:
-//
-//	len(mockedChainKeeper.GetNetworkByIDCalls())
-func (mock *ChainKeeperMock) GetNetworkByIDCalls() []struct {
-	Ctx sdk.Context
-	ID  cosmossdk_io_math.Int
-} {
-	var calls []struct {
-		Ctx sdk.Context
-		ID  cosmossdk_io_math.Int
-	}
-	mock.lockGetNetworkByID.RLock()
-	calls = mock.calls.GetNetworkByID
-	mock.lockGetNetworkByID.RUnlock()
 	return calls
 }
 

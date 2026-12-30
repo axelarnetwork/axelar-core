@@ -25,7 +25,7 @@ func (k Keeper) GovernanceKey(c context.Context, req *types.QueryGovernanceKeyRe
 	}, nil
 }
 
-// Params returns the reward module params
+// Params returns the permission module params
 func (q Keeper) Params(c context.Context, req *types.ParamsRequest) (*types.ParamsResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
 
@@ -33,5 +33,17 @@ func (q Keeper) Params(c context.Context, req *types.ParamsRequest) (*types.Para
 
 	return &types.ParamsResponse{
 		Params: params,
+	}, nil
+}
+
+// IsPaused returns the emergency pause state
+func (k Keeper) IsPaused(c context.Context, _ *types.IsPausedRequest) (*types.IsPausedResponse, error) {
+	ctx := sdk.UnwrapSDKContext(c)
+
+	level := k.GetPauseLevel(ctx)
+
+	return &types.IsPausedResponse{
+		Paused: level.IsPaused(),
+		Level:  level,
 	}, nil
 }

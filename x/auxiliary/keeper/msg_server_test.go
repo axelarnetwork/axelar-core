@@ -7,6 +7,7 @@ import (
 
 	bam "github.com/cosmos/cosmos-sdk/baseapp"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc"
 
@@ -62,6 +63,20 @@ func TestBatching(t *testing.T) {
 		return &sdk.Result{}, fmt.Errorf("failed to execute message")
 	}
 
+	nonDeterministicFailedHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		messagehandlerCalled = true
+		return &sdk.Result{}, sdkerrors.ErrInvalidRequest.Wrapf("got %p", new(int))
+	}
+
+	// the event holds the address of a fresh allocation, so it differs between executions
+	nonDeterministicEventHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		messagehandlerCalled = true
+		sdk.UnwrapSDKContext(ctx).EventManager().EmitEvents(sdk.Events{
+			sdk.NewEvent("executed", sdk.NewAttribute("ack_error", fmt.Sprintf("got %p", new(int)))),
+		})
+		return &votetypes.VoteResponse{}, nil
+	}
+
 	succeededHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		messagehandlerCalled = true
 		sdk.UnwrapSDKContext(ctx).EventManager().EmitEvents(sdk.Events{
@@ -84,15 +99,20 @@ func TestBatching(t *testing.T) {
 				batchRequest = types.NewBatchRequest(sender, innerMessages)
 			}).Then("should revert", func(t *testing.T) {
 				_, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
-				assert.ErrorContains(t, err, "message signer mismatch")
+				assert.ErrorContains(t, err, "signers mismatch")
 			}),
 
 			withBatchRequest().
 				When("handler is not registered", func() {}).
 				Then("should not revert batch message", func(t *testing.T) {
-					_, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+					res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
 					assert.NoError(t, err)
 					assert.False(t, messagehandlerCalled)
+
+					assert.Len(t, res.Responses, len(innerMessages))
+					for _, r := range res.Responses {
+						assert.Equal(t, "codespace: sdk, code: 6", r.GetErr())
+					}
 
 					events := ctx.EventManager().Events()
 					failedMessageEvent := types.BatchedMessageFailed{}
@@ -122,6 +142,68 @@ func TestBatching(t *testing.T) {
 				}),
 
 			withBatchRequest().
+				When("messages fail with an error whose text differs on every execution", func() {
+					registerTestService(msgServiceRouter, nonDeterministicFailedHandler)
+				}).
+				Then("should only put the error code into the response", func(t *testing.T) {
+					batch := func() []byte {
+						ctx := rand2.Context(fake.NewMultiStore(), t)
+						res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+						assert.NoError(t, err)
+
+						for _, r := range res.Responses {
+							assert.Equal(t, "codespace: sdk, code: 18", r.GetErr())
+						}
+
+						// the full error text is still available off the consensus path
+						events := ctx.EventManager().Events()
+						assert.Len(t, events, len(innerMessages))
+						for _, event := range events {
+							assert.Contains(t, eventAttribute(event, "error"), "execution failed: got 0x")
+							assert.Contains(t, eventAttribute(event, "error"), "invalid request")
+						}
+
+						bz, err := res.Marshal()
+						assert.NoError(t, err)
+						return bz
+					}
+
+					assert.Equal(t, batch(), batch())
+				}),
+
+			withBatchRequest().
+				When("messages succeed with events whose content differs on every execution", func() {
+					registerTestService(msgServiceRouter, nonDeterministicEventHandler)
+				}).
+				Then("should keep the events out of the response", func(t *testing.T) {
+					batch := func() []byte {
+						ctx := rand2.Context(fake.NewMultiStore(), t)
+						res, err := msgServer.Batch(sdk.WrapSDKContext(ctx), batchRequest)
+						assert.NoError(t, err)
+
+						for _, r := range res.Responses {
+							assert.NotNil(t, r.GetResult())
+							assert.Empty(t, r.GetResult().Events)
+							assert.Len(t, r.GetResult().MsgResponses, 1)
+						}
+
+						// the events still reach the tx events, off the consensus path
+						events := ctx.EventManager().Events()
+						assert.Len(t, events, len(innerMessages))
+						for _, event := range events {
+							assert.Equal(t, "executed", event.Type)
+							assert.Contains(t, eventAttribute(event, "ack_error"), "got 0x")
+						}
+
+						bz, err := res.Marshal()
+						assert.NoError(t, err)
+						return bz
+					}
+
+					assert.Equal(t, batch(), batch())
+				}),
+
+			withBatchRequest().
 				When("executed can fail message", func() {
 					registerTestService(msgServiceRouter, succeededHandler)
 				}).
@@ -137,6 +219,15 @@ func TestBatching(t *testing.T) {
 				}),
 		).
 		Run(t)
+}
+
+func eventAttribute(event sdk.Event, key string) string {
+	for _, attr := range event.Attributes {
+		if attr.Key == key {
+			return attr.Value
+		}
+	}
+	return ""
 }
 
 func registerTestService(msgServiceRouter *bam.MsgServiceRouter, msgHandler func(ctx context.Context, req interface{}) (interface{}, error)) {

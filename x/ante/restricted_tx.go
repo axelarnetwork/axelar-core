@@ -30,33 +30,27 @@ func NewRestrictedTx(permission types.Permission, cdc codec.Codec) RestrictedTx 
 // AnteHandle fails if the signer is not authorized to send the transaction
 func (d RestrictedTx) AnteHandle(ctx sdk.Context, msgs []sdk.Msg, simulate bool, next MessageAnteHandler) (sdk.Context, error) {
 	for _, msg := range msgs {
-		var signer sdk.AccAddress
-
-		signers, _, err := d.cdc.GetMsgV1Signers(msg)
-		if err != nil {
-			return ctx, sdkerrors.ErrInvalidRequest.Wrapf("failed to get signers for message %T: %s", msg, err)
-		}
-		if len(signers) != 0 {
-			signer = signers[0]
-		}
-
 		role, err := permissionRole(msg)
 		if err != nil {
 			return ctx, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, err.Error())
 		}
 
-		signerRole := d.permission.GetRole(ctx, signer)
-		switch role {
-		case permission.ROLE_ACCESS_CONTROL:
-			if permission.ROLE_ACCESS_CONTROL != signerRole {
-				return ctx, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "signer '%s' is not authorized to send transaction %T", signer, msg)
-			}
-		case permission.ROLE_CHAIN_MANAGEMENT:
-			if permission.ROLE_CHAIN_MANAGEMENT != signerRole {
-				return ctx, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "signer '%s' is not authorized to send transaction %T", signer, msg)
-			}
-		default:
+		if role == permission.ROLE_UNSPECIFIED || role == permission.ROLE_UNRESTRICTED {
 			continue
+		}
+
+		signers, _, err := d.cdc.GetMsgV1Signers(msg)
+		if err != nil {
+			return ctx, sdkerrors.ErrInvalidRequest.Wrapf("failed to get signers for message %T: %s", msg, err)
+		}
+
+		var signer sdk.AccAddress
+		if len(signers) != 0 {
+			signer = signers[0]
+		}
+
+		if d.permission.GetRole(ctx, signer) != role {
+			return ctx, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "signer '%s' is not authorized to send transaction %T", signer, msg)
 		}
 	}
 

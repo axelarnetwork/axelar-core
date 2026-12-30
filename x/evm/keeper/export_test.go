@@ -1,0 +1,4 @@
+package keeper
+
+// MaxConfirmedEventQueueSizeForRetry exposes maxConfirmedEventQueueSizeForRetry to the keeper_test package
+const MaxConfirmedEventQueueSizeForRetry = maxConfirmedEventQueueSizeForRetry

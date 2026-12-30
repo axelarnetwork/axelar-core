@@ -139,8 +139,15 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	types.RegisterMsgServiceServer(grpc.ServerWithSDKErrors{Server: cfg.MsgServer(), Err: types.ErrEVM, Logger: am.keeper.Logger}, msgServer)
 	types.RegisterQueryServiceServer(cfg.QueryServer(), keeper.NewGRPCQuerier(am.keeper, am.nexus, am.multisig))
 
-	// The wrapped migration is currently a no-op; add future store migrations there and bump ConsensusVersion
+	// Each entry migrates one consensus version to the next; add the next as a new RegisterMigration at fromVersion = current ConsensusVersion, then bump it.
+	// 10 -> 11: no store migration of its own beyond the mandatory contract bytecode refresh (hence NoOpMigration).
 	err := cfg.RegisterMigration(types.ModuleName, 10, keeper.AlwaysMigrateBytecode(am.keeper, am.nexus, keeper.NoOpMigration))
+	if err != nil {
+		panic(err)
+	}
+
+	// 11 -> 12: seed the new per-chain commandBatchSizeLimit param (no bytecode change, so not via AlwaysMigrateBytecode).
+	err = cfg.RegisterMigration(types.ModuleName, 11, keeper.SeedCommandBatchSizeLimit(am.keeper, am.nexus))
 	if err != nil {
 		panic(err)
 	}
@@ -154,7 +161,7 @@ func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error
 }
 
 // ConsensusVersion implements AppModule/ConsensusVersion.
-func (AppModule) ConsensusVersion() uint64 { return 11 }
+func (AppModule) ConsensusVersion() uint64 { return 12 }
 
 // IsOnePerModuleType implements the depinject.OnePerModuleType interface.
 func (am AppModule) IsOnePerModuleType() { // marker

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	errorsmod "cosmossdk.io/errors"
+	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
@@ -12,6 +13,9 @@ import (
 )
 
 const TxLimit = 10
+
+// ConfirmGatewayTxGasCost is charged for every tx ID in a ConfirmGatewayTxs request.
+const ConfirmGatewayTxGasCost = storetypes.Gas(25_000_000)
 
 // NewConfirmGatewayTxsRequest creates a message of type ConfirmGatewayTxsRequest
 func NewConfirmGatewayTxsRequest(sender sdk.AccAddress, chain nexus.ChainName, txIDs []Hash) *ConfirmGatewayTxsRequest {

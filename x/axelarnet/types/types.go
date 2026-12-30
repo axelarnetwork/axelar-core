@@ -221,6 +221,16 @@ func NewIBCPath(port string, channel string) string {
 	return fmt.Sprintf("%s/%s", port, channel)
 }
 
+// ParseIBCPath splits a direct IBC path into its port and channel
+func ParseIBCPath(path string) (port string, channel string, err error) {
+	pathSplit := strings.Split(path, "/")
+	if len(pathSplit) != 2 {
+		return "", "", fmt.Errorf("invalid IBC path %s", path)
+	}
+
+	return pathSplit[0], pathSplit[1], nil
+}
+
 // ToICS20Packet unmarshals IBC packet as ICS20 token packet
 func ToICS20Packet(packet ibcexported.PacketI) (ibctransfertypes.FungibleTokenPacketData, error) {
 	var data ibctransfertypes.FungibleTokenPacketData

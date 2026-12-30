@@ -1,0 +1,4 @@
+package keeper
+
+// MaxRouteMessageQueueSizeForRetry exposes maxRouteMessageQueueSizeForRetry to the keeper_test package
+const MaxRouteMessageQueueSizeForRetry = maxRouteMessageQueueSizeForRetry

@@ -27,19 +27,20 @@ const blockTimeSpeedUp = 5
 
 // Parameter keys
 var (
-	KeyChain               = []byte("chain")
-	KeyConfirmationHeight  = []byte("confirmationHeight")
-	KeyNetwork             = []byte("network")
-	KeyRevoteLockingPeriod = []byte("revoteLockingPeriod")
-	KeyNetworks            = []byte("networks")
-	KeyVotingThreshold     = []byte("votingThreshold")
-	KeyToken               = []byte("token")
-	KeyBurnable            = []byte("burnable")
-	KeyMinVoterCount       = []byte("minVoterCount")
-	KeyCommandsGasLimit    = []byte("commandsGasLimit")
-	KeyVotingGracePeriod   = []byte("votingGracePeriod")
-	KeyEndBlockerLimit     = []byte("endBlockerLimit")
-	KeyTransferLimit       = []byte("transferLimit")
+	KeyChain                 = []byte("chain")
+	KeyConfirmationHeight    = []byte("confirmationHeight")
+	KeyNetwork               = []byte("network")
+	KeyRevoteLockingPeriod   = []byte("revoteLockingPeriod")
+	KeyNetworks              = []byte("networks")
+	KeyVotingThreshold       = []byte("votingThreshold")
+	KeyToken                 = []byte("token")
+	KeyBurnable              = []byte("burnable")
+	KeyMinVoterCount         = []byte("minVoterCount")
+	KeyCommandsGasLimit      = []byte("commandsGasLimit")
+	KeyVotingGracePeriod     = []byte("votingGracePeriod")
+	KeyEndBlockerLimit       = []byte("endBlockerLimit")
+	KeyTransferLimit         = []byte("transferLimit")
+	KeyCommandBatchSizeLimit = []byte("commandBatchSizeLimit")
 )
 
 // KeyTable returns a subspace.KeyTable that has registered all parameter types in this module's parameter set
@@ -88,12 +89,13 @@ func DefaultParams() []Params {
 				Id:   math.NewIntFromBigInt(gethParams.AllCliqueProtocolChanges.ChainID),
 			},
 		},
-		VotingThreshold:   utils.Threshold{Numerator: 51, Denominator: 100},
-		VotingGracePeriod: 2, // even with increased block speed, a short grace period proved to be sufficient
-		MinVoterCount:     1,
-		CommandsGasLimit:  5000000,
-		EndBlockerLimit:   50,
-		TransferLimit:     50,
+		VotingThreshold:       utils.Threshold{Numerator: 51, Denominator: 100},
+		VotingGracePeriod:     2, // even with increased block speed, a short grace period proved to be sufficient
+		MinVoterCount:         1,
+		CommandsGasLimit:      5000000,
+		EndBlockerLimit:       50,
+		TransferLimit:         50,
+		CommandBatchSizeLimit: DefaultCommandBatchSizeLimit,
 	}}
 }
 
@@ -120,6 +122,7 @@ func (m *Params) ParamSetPairs() params.ParamSetPairs {
 		params.NewParamSetPair(KeyVotingGracePeriod, &m.VotingGracePeriod, validateVotingGracePeriod),
 		params.NewParamSetPair(KeyEndBlockerLimit, &m.EndBlockerLimit, validateEndBlockerLimit),
 		params.NewParamSetPair(KeyTransferLimit, &m.TransferLimit, validateTransferLimit),
+		params.NewParamSetPair(KeyCommandBatchSizeLimit, &m.CommandBatchSizeLimit, validateCommandBatchSizeLimit),
 	}
 }
 
@@ -289,6 +292,21 @@ func validateTransferLimit(limit interface{}) error {
 	return nil
 }
 
+func validateCommandBatchSizeLimit(limit interface{}) error {
+	val, ok := limit.(uint32)
+	if !ok {
+		return fmt.Errorf("invalid parameter type for command batch size limit: %T", limit)
+	}
+	if val == 0 {
+		return errors.New("command batch size limit must be >0")
+	}
+	if val < uint32(CommandBatchDataBaseSize) {
+		return fmt.Errorf("command batch size limit must be >= %d", CommandBatchDataBaseSize)
+	}
+
+	return nil
+}
+
 // Validate checks the validity of the values of the parameter set
 func (m Params) Validate() error {
 	if err := validateConfirmationHeight(m.ConfirmationHeight); err != nil {
@@ -349,6 +367,10 @@ func (m Params) Validate() error {
 	}
 
 	if err := validateTransferLimit(m.TransferLimit); err != nil {
+		return err
+	}
+
+	if err := validateCommandBatchSizeLimit(m.CommandBatchSizeLimit); err != nil {
 		return err
 	}
 

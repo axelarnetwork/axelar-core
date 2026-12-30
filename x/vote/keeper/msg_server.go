@@ -8,6 +8,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
+	"github.com/axelarnetwork/axelar-core/utils"
 	"github.com/axelarnetwork/axelar-core/utils/events"
 	vote "github.com/axelarnetwork/axelar-core/x/vote/exported"
 	"github.com/axelarnetwork/axelar-core/x/vote/types"
@@ -67,8 +68,14 @@ func (s msgServer) Vote(c context.Context, req *types.VoteRequest) (*types.VoteR
 	case vote.Completed:
 		if voteResult == vote.VoteInTime {
 			voteHandler := s.GetVoteRouter().GetHandler(poll.GetModule())
-			if err := voteHandler.HandleResult(ctx, poll.GetResult()); err != nil {
-				return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed %s", err.Error())}, nil
+			if err := voteHandler.HandleResult(ctx, poll); err != nil {
+				events.Emit(ctx, &types.VoteHandlerFailed{
+					Module: poll.GetModule(),
+					Poll:   req.PollID.String(),
+					Error:  err.Error(),
+				})
+
+				return &types.VoteResponse{Log: fmt.Sprintf("vote handler failed: %s", utils.ABCIErrorString(err))}, nil
 			}
 		}
 

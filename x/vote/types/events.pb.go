@@ -64,29 +64,74 @@ func (m *Voted) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_Voted proto.InternalMessageInfo
 
+// VoteHandlerFailed is emitted when a poll completes but its module's vote
+// handler fails to handle the result. The error text is only emitted here: it
+// can differ between nodes, so it must stay out of the hashed vote response.
+type VoteHandlerFailed struct {
+	Module string `protobuf:"bytes,1,opt,name=module,proto3" json:"module,omitempty"`
+	Poll   string `protobuf:"bytes,2,opt,name=poll,proto3" json:"poll,omitempty"`
+	Error  string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+}
+
+func (m *VoteHandlerFailed) Reset()         { *m = VoteHandlerFailed{} }
+func (m *VoteHandlerFailed) String() string { return proto.CompactTextString(m) }
+func (*VoteHandlerFailed) ProtoMessage()    {}
+func (*VoteHandlerFailed) Descriptor() ([]byte, []int) {
+	return fileDescriptor_3af91494c39040fc, []int{1}
+}
+func (m *VoteHandlerFailed) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *VoteHandlerFailed) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_VoteHandlerFailed.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *VoteHandlerFailed) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_VoteHandlerFailed.Merge(m, src)
+}
+func (m *VoteHandlerFailed) XXX_Size() int {
+	return m.Size()
+}
+func (m *VoteHandlerFailed) XXX_DiscardUnknown() {
+	xxx_messageInfo_VoteHandlerFailed.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_VoteHandlerFailed proto.InternalMessageInfo
+
 func init() {
 	proto.RegisterType((*Voted)(nil), "axelar.vote.v1beta1.Voted")
+	proto.RegisterType((*VoteHandlerFailed)(nil), "axelar.vote.v1beta1.VoteHandlerFailed")
 }
 
 func init() { proto.RegisterFile("axelar/vote/v1beta1/events.proto", fileDescriptor_3af91494c39040fc) }
 
 var fileDescriptor_3af91494c39040fc = []byte{
-	// 230 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x2c, 0x90, 0xb1, 0x4e, 0xc3, 0x30,
-	0x10, 0x40, 0x63, 0x68, 0x2a, 0xe1, 0xd1, 0x54, 0xc8, 0x62, 0xb0, 0x2a, 0x26, 0x16, 0x62, 0x45,
-	0xfc, 0x01, 0x3f, 0x80, 0xc4, 0xc0, 0xc0, 0xe6, 0xa4, 0xa7, 0x50, 0xe1, 0xe6, 0x22, 0xe7, 0x9a,
-	0x96, 0xbf, 0xe0, 0xb3, 0x3a, 0x76, 0x64, 0x84, 0xe4, 0x47, 0x2a, 0xfb, 0xb2, 0xdd, 0x7b, 0x7e,
-	0x92, 0x75, 0x27, 0xd7, 0xee, 0x08, 0xde, 0x05, 0x3b, 0x20, 0x81, 0x1d, 0xca, 0x0a, 0xc8, 0x95,
-	0x16, 0x06, 0x68, 0xa9, 0x2f, 0xba, 0x80, 0x84, 0xea, 0x96, 0x8b, 0x22, 0x16, 0xc5, 0x5c, 0xdc,
-	0xaf, 0x1a, 0x6c, 0x30, 0xbd, 0xdb, 0x38, 0x71, 0xfa, 0x70, 0x90, 0xf9, 0x3b, 0x12, 0x6c, 0xd4,
-	0x9d, 0x5c, 0xee, 0x70, 0xb3, 0xf7, 0xa0, 0xc5, 0x5a, 0x3c, 0xde, 0xbc, 0xcd, 0x14, 0xbd, 0xab,
-	0x69, 0x8b, 0xad, 0xbe, 0x62, 0xcf, 0xa4, 0x94, 0x5c, 0x74, 0xe8, 0xbd, 0xbe, 0x4e, 0x36, 0xcd,
-	0x6a, 0x25, 0xf3, 0xf8, 0x65, 0xd0, 0x8b, 0x24, 0x19, 0xa2, 0xed, 0xc9, 0x11, 0xe8, 0x9c, 0x6d,
-	0x82, 0x97, 0xd7, 0xd3, 0xbf, 0xc9, 0x4e, 0xa3, 0x11, 0xe7, 0xd1, 0x88, 0xbf, 0xd1, 0x88, 0x9f,
-	0xc9, 0x64, 0xe7, 0xc9, 0x64, 0xbf, 0x93, 0xc9, 0x3e, 0xca, 0x66, 0x4b, 0x9f, 0xfb, 0xaa, 0xa8,
-	0x71, 0x67, 0x79, 0x99, 0x16, 0xe8, 0x80, 0xe1, 0x6b, 0xa6, 0xa7, 0x1a, 0x03, 0xd8, 0x23, 0xdf,
-	0x80, 0xbe, 0x3b, 0xe8, 0xab, 0x65, 0x5a, 0xe8, 0xf9, 0x12, 0x00, 0x00, 0xff, 0xff, 0x5c, 0xe1,
-	0xe1, 0xa6, 0x1f, 0x01, 0x00, 0x00,
+	// 263 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x7c, 0x90, 0xb1, 0x4e, 0xc3, 0x30,
+	0x14, 0x45, 0x93, 0xd2, 0x54, 0xc2, 0x1b, 0xa6, 0x42, 0x16, 0x83, 0x55, 0x75, 0x62, 0x21, 0x56,
+	0xc4, 0x1f, 0x30, 0x20, 0x36, 0x24, 0x24, 0x18, 0xd8, 0x9c, 0xe4, 0x29, 0x44, 0xb8, 0x79, 0x91,
+	0xf3, 0x9a, 0x96, 0xbf, 0xe0, 0xb3, 0x3a, 0x76, 0x64, 0x84, 0xe4, 0x47, 0x90, 0xed, 0x30, 0xb0,
+	0xb0, 0xf9, 0x1c, 0x5f, 0xe9, 0x3e, 0x5d, 0xb6, 0xd2, 0x7b, 0x30, 0xda, 0xaa, 0x1e, 0x09, 0x54,
+	0x9f, 0xe5, 0x40, 0x3a, 0x53, 0xd0, 0x43, 0x43, 0x5d, 0xda, 0x5a, 0x24, 0xe4, 0xe7, 0x21, 0x91,
+	0xba, 0x44, 0x3a, 0x25, 0x2e, 0x97, 0x15, 0x56, 0xe8, 0xff, 0x95, 0x7b, 0x85, 0xe8, 0x7a, 0xc7,
+	0x92, 0x67, 0x24, 0x28, 0xf9, 0x05, 0x5b, 0x6c, 0xb0, 0xdc, 0x1a, 0x10, 0xf1, 0x2a, 0xbe, 0x3a,
+	0x7d, 0x9c, 0xc8, 0x79, 0x5d, 0x50, 0x8d, 0x8d, 0x98, 0x05, 0x1f, 0x88, 0x73, 0x36, 0x6f, 0xd1,
+	0x18, 0x71, 0xe2, 0xad, 0x7f, 0xf3, 0x25, 0x4b, 0x5c, 0xa5, 0x15, 0x73, 0x2f, 0x03, 0x38, 0xdb,
+	0x91, 0x26, 0x10, 0x49, 0xb0, 0x1e, 0xd6, 0x4f, 0xec, 0xcc, 0x15, 0xdf, 0xeb, 0xa6, 0x34, 0x60,
+	0xef, 0x74, 0x6d, 0xfe, 0x39, 0xe2, 0xb7, 0x6c, 0xf6, 0xb7, 0x0c, 0xac, 0x45, 0x3b, 0x5d, 0x10,
+	0xe0, 0xf6, 0xe1, 0xf0, 0x2d, 0xa3, 0xc3, 0x20, 0xe3, 0xe3, 0x20, 0xe3, 0xaf, 0x41, 0xc6, 0x1f,
+	0xa3, 0x8c, 0x8e, 0xa3, 0x8c, 0x3e, 0x47, 0x19, 0xbd, 0x64, 0x55, 0x4d, 0xaf, 0xdb, 0x3c, 0x2d,
+	0x70, 0xa3, 0xc2, 0x46, 0x0d, 0xd0, 0x0e, 0xed, 0xdb, 0x44, 0xd7, 0x05, 0x5a, 0x50, 0xfb, 0x30,
+	0x2d, 0xbd, 0xb7, 0xd0, 0xe5, 0x0b, 0xbf, 0xd3, 0xcd, 0x4f, 0x00, 0x00, 0x00, 0xff, 0xff, 0x43,
+	0xc3, 0xa8, 0xb6, 0x76, 0x01, 0x00, 0x00,
 }
 
 func (m *Voted) Marshal() (dAtA []byte, err error) {
@@ -147,6 +192,50 @@ func (m *Voted) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *VoteHandlerFailed) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *VoteHandlerFailed) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *VoteHandlerFailed) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Error) > 0 {
+		i -= len(m.Error)
+		copy(dAtA[i:], m.Error)
+		i = encodeVarintEvents(dAtA, i, uint64(len(m.Error)))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Poll) > 0 {
+		i -= len(m.Poll)
+		copy(dAtA[i:], m.Poll)
+		i = encodeVarintEvents(dAtA, i, uint64(len(m.Poll)))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Module) > 0 {
+		i -= len(m.Module)
+		copy(dAtA[i:], m.Module)
+		i = encodeVarintEvents(dAtA, i, uint64(len(m.Module)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintEvents(dAtA []byte, offset int, v uint64) int {
 	offset -= sovEvents(v)
 	base := offset
@@ -181,6 +270,27 @@ func (m *Voted) Size() (n int) {
 		n += 1 + l + sovEvents(uint64(l))
 	}
 	l = len(m.State)
+	if l > 0 {
+		n += 1 + l + sovEvents(uint64(l))
+	}
+	return n
+}
+
+func (m *VoteHandlerFailed) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Module)
+	if l > 0 {
+		n += 1 + l + sovEvents(uint64(l))
+	}
+	l = len(m.Poll)
+	if l > 0 {
+		n += 1 + l + sovEvents(uint64(l))
+	}
+	l = len(m.Error)
 	if l > 0 {
 		n += 1 + l + sovEvents(uint64(l))
 	}
@@ -381,6 +491,152 @@ func (m *Voted) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.State = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipEvents(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *VoteHandlerFailed) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowEvents
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: VoteHandlerFailed: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: VoteHandlerFailed: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Module", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Module = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Poll", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Poll = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Error", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Error = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex

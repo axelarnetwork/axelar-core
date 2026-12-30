@@ -1,7 +1,7 @@
 batch_threshold = 3
 event_notifications_back_off = "1s"
 event_notifications_max_retries = 3
-max_batch_size = 250
+max_batch_size = 150
 max_blocks_behind_latest = 50
 max_latest_block_age = "15s"
 no_new_blocks_timeout = "2m0s"
@@ -18,6 +18,7 @@ no_new_blocks_timeout = "2m0s"
   start-with-bridge = true
 
 [[axelar_bridge_evm]]
+  finality_override = "confirmation_if_ahead"
   name = "polygon"
   rpc_addr = "https://polygon.example.com"
   start-with-bridge = false

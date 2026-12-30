@@ -323,17 +323,18 @@ func RandomParams() types.Params {
 	nominator := rand.I64Between(1, 100)
 	denominator := rand.I64Between(nominator, 101)
 	params := types.Params{
-		Chain:               nexus.ChainName(randomNormalizedStr(5, 20)),
-		ConfirmationHeight:  uint64(rand.PosI64()),
-		TokenCode:           rand.Bytes(int(rand.I64Between(10, 100))),
-		Burnable:            bzBurnable,
-		RevoteLockingPeriod: rand.PosI64(),
-		Networks:            RandomNetworks(),
-		VotingThreshold:     utils.NewThreshold(nominator, denominator),
-		MinVoterCount:       rand.PosI64(),
-		CommandsGasLimit:    uint32(rand.I64Between(0, 10000000)),
-		EndBlockerLimit:     rand.PosI64(),
-		TransferLimit:       uint64(rand.PosI64()),
+		Chain:                 nexus.ChainName(randomNormalizedStr(5, 20)),
+		ConfirmationHeight:    uint64(rand.PosI64()),
+		TokenCode:             rand.Bytes(int(rand.I64Between(10, 100))),
+		Burnable:              bzBurnable,
+		RevoteLockingPeriod:   rand.PosI64(),
+		Networks:              RandomNetworks(),
+		VotingThreshold:       utils.NewThreshold(nominator, denominator),
+		MinVoterCount:         rand.PosI64(),
+		CommandsGasLimit:      uint32(rand.I64Between(0, 10000000)),
+		EndBlockerLimit:       rand.PosI64(),
+		TransferLimit:         uint64(rand.PosI64()),
+		CommandBatchSizeLimit: uint32(rand.I64Between(int64(types.CommandBatchDataBaseSize), 200000)),
 	}
 
 	params.Network = params.Networks[int(rand.I64Between(0, int64(len(params.Networks))))].Name

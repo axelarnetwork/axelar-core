@@ -1,6 +1,7 @@
 package types
 
 import (
+	"bytes"
 	"fmt"
 
 	"cosmossdk.io/math"
@@ -119,6 +120,10 @@ func (m *SigningSession) AddSig(blockHeight int64, participant sdk.ValAddress, s
 		return fmt.Errorf("participant %s already submitted its signature for signing %d", participant.String(), m.GetID())
 	}
 
+	if m.MultiSig.hasSig(sig) {
+		return fmt.Errorf("duplicate signature received from participant %s for signing %d", participant.String(), m.GetID())
+	}
+
 	if !sig.Verify(m.MultiSig.PayloadHash, m.Key.PubKeys[participant.String()]) {
 		return fmt.Errorf("invalid signature received from participant %s for signing %d", participant.String(), m.GetID())
 	}
@@ -225,6 +230,17 @@ func (m MultiSig) ValidateBasic() error {
 	}
 
 	return nil
+}
+
+// hasSig returns true if the given signature has already been submitted by any participant
+func (m MultiSig) hasSig(sig Signature) bool {
+	for _, s := range m.Sigs {
+		if bytes.Equal(s, sig) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // GetSignature returns the ECDSA signature of the given participant

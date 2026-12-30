@@ -29,6 +29,10 @@ import (
 
 var _ types.MsgServiceServer = msgServer{}
 
+// maxConfirmedEventQueueSizeForRetry is the confirmed event queue size above which failed events can no longer be retried.
+// 0 only allows retries while the queue is empty, -1 disables retries entirely.
+const maxConfirmedEventQueueSizeForRetry = 30
+
 type msgServer struct {
 	types.BaseKeeper
 	nexus          types.Nexus
@@ -107,6 +111,9 @@ func (s msgServer) ConfirmGatewayTx(c context.Context, req *types.ConfirmGateway
 
 func (s msgServer) ConfirmGatewayTxs(c context.Context, req *types.ConfirmGatewayTxsRequest) (*types.ConfirmGatewayTxsResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
+
+	// The EndBlocker work each tx ID triggers is not gas metered, so charge for it here
+	ctx.GasMeter().ConsumeGas(types.ConfirmGatewayTxGasCost*uint64(len(req.TxIDs)), "confirm gateway txs")
 
 	chain, ok := s.nexus.GetChain(ctx, req.Chain)
 	if !ok {
@@ -566,6 +573,23 @@ func (s msgServer) RetryFailedEvent(c context.Context, req *types.RetryFailedEve
 	keeper, err := s.ForChain(ctx, chain.Name)
 	if err != nil {
 		return nil, err
+	}
+
+	// events of deprecated types left in storage from before v1.4 must never re-enter the confirmed event queue
+	if event, ok := keeper.GetEvent(ctx, req.EventID); ok {
+		switch event.GetEvent().(type) {
+		case *types.Event_ContractCall,
+			*types.Event_ContractCallWithToken,
+			*types.Event_TokenDeployed,
+			*types.Event_MultisigOperatorshipTransferred:
+		default:
+			return nil, fmt.Errorf("event %s has deprecated type %T and cannot be retried", req.EventID, event.GetEvent())
+		}
+	}
+
+	// retries are rare in practice, so refusing them under backlog prevents them from being used to keep the queue busy
+	if keeper.ConfirmedEventQueueExceeds(ctx, maxConfirmedEventQueueSizeForRetry) {
+		return nil, fmt.Errorf("cannot retry event %s while more than %d events are pending processing on chain %s", req.EventID, maxConfirmedEventQueueSizeForRetry, chain.Name)
 	}
 
 	if err := keeper.RetryEvent(ctx, req.EventID); err != nil {

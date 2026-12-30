@@ -12,7 +12,7 @@ import (
 	rewardtypes "github.com/axelarnetwork/axelar-core/x/reward/types"
 )
 
-//go:generate moq -pkg mock -out ./mock/expected_keepers.go . Permission Staking Reward
+//go:generate moq -pkg mock -out ./mock/expected_keepers.go . Permission Staking Reward FeePolicy
 
 // MultiSig provides access to the multisig functionality
 type MultiSig interface {
@@ -47,4 +47,12 @@ type Reward interface {
 // Permission provides access to the permission functionality
 type Permission interface {
 	GetRole(ctx sdk.Context, address sdk.AccAddress) permission.Role
+	GetPauseLevel(ctx sdk.Context) permission.PauseLevel
+	IsPauseSkipped(ctx sdk.Context) bool
+}
+
+// FeePolicy provides the governance-controlled set of denominations that may be
+// used to pay transaction fees (see the x/feepolicy module).
+type FeePolicy interface {
+	GetAllowedFeeDenoms(ctx sdk.Context) []string
 }

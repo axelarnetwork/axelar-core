@@ -68,6 +68,11 @@ func (k chainKeeper) getCommandsGasLimit(ctx sdk.Context) uint32 {
 	return getParam[uint32](k, ctx, types.KeyCommandsGasLimit)
 }
 
+// returns the EVM network's bound on the ABI-encoded size of a command batch's data payload
+func (k chainKeeper) getCommandBatchSizeLimit(ctx sdk.Context) int {
+	return int(getParam[uint32](k, ctx, types.KeyCommandBatchSizeLimit))
+}
+
 func (k chainKeeper) GetChainID(ctx sdk.Context) (math.Int, bool) {
 	network := k.GetNetwork(ctx)
 	return k.GetChainIDByNetwork(ctx, network)
@@ -179,6 +184,15 @@ func (k chainKeeper) GetERC20TokenBySymbol(ctx sdk.Context, symbol string) types
 
 // GetConfirmedEventQueue returns a queue of all the confirmed events
 func (k chainKeeper) GetConfirmedEventQueue(ctx sdk.Context) utils.KVQueue {
+	return k.getConfirmedEventQueue(ctx)
+}
+
+// ConfirmedEventQueueExceeds returns true if the confirmed event queue holds more than the given number of events
+func (k chainKeeper) ConfirmedEventQueueExceeds(ctx sdk.Context, size int64) bool {
+	return k.getConfirmedEventQueue(ctx).ExceedsSize(size)
+}
+
+func (k chainKeeper) getConfirmedEventQueue(ctx sdk.Context) utils.GeneralKVQueue {
 	blockHeightBz := make([]byte, 8)
 	binary.BigEndian.PutUint64(blockHeightBz, uint64(ctx.BlockHeight()))
 
@@ -246,19 +260,7 @@ func (k chainKeeper) getSigner(ctx sdk.Context) evmTypes.EIP155Signer {
 	return evmTypes.NewEIP155Signer(chainID.BigInt())
 }
 
-// GetNetworkByID returns the network name for a given chain and network ID
-func (k chainKeeper) GetNetworkByID(ctx sdk.Context, id math.Int) (string, bool) {
-	p := k.GetParams(ctx)
-	for _, n := range p.Networks {
-		if n.Id == id {
-			return n.Name, true
-		}
-	}
-
-	return "", false
-}
-
-// GetChainIDByNetwork returns the network name for a given chain and network name
+// GetChainIDByNetwork returns the chain ID for a given chain and network name
 func (k chainKeeper) GetChainIDByNetwork(ctx sdk.Context, network string) (math.Int, bool) {
 	if network == "" {
 		return math.Int{}, false
@@ -364,13 +366,22 @@ func (k chainKeeper) CreateNewBatchToSign(ctx sdk.Context) (types.CommandBatch, 
 
 	chainID := math.NewIntFromBigInt(k.getSigner(ctx).ChainID())
 	gasLimit := k.getCommandsGasLimit(ctx)
+	sizeLimit := k.getCommandBatchSizeLimit(ctx)
 	gasCost := firstCmd.MaxGasCost
+	dataSize := types.CommandBatchDataBaseSize + firstCmd.MarginalBatchDataSize()
 	keyID := firstCmd.KeyID
 	filter := func(value codec.ProtoMarshaler) bool {
 		cmd, ok := value.(*types.Command)
-		gasCost += cmd.MaxGasCost
+		if !ok {
+			return false
+		}
 
-		return ok && cmd.KeyID == keyID && gasCost <= gasLimit
+		gasCost += cmd.MaxGasCost
+		dataSize += cmd.MarginalBatchDataSize()
+
+		return cmd.KeyID == keyID &&
+			gasCost <= gasLimit &&
+			dataSize <= sizeLimit
 	}
 
 	commands := []types.Command{firstCmd.Clone()}
@@ -687,7 +698,7 @@ func (k chainKeeper) SetEventCompleted(ctx sdk.Context, eventID types.EventID) e
 	return nil
 }
 
-// SetEventFailed sets the event as invalid
+// SetEventFailed sets the event as failed
 func (k chainKeeper) SetEventFailed(ctx sdk.Context, eventID types.EventID) error {
 	event, ok := k.GetEvent(ctx, eventID)
 	if !ok || event.Status != types.EventConfirmed {

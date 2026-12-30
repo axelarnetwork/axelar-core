@@ -14,3 +14,12 @@ message Voted {
   string voter = 4;
   string state = 5;
 }
+
+// VoteHandlerFailed is emitted when a poll completes but its module's vote
+// handler fails to handle the result. The error text is only emitted here: it
+// can differ between nodes, so it must stay out of the hashed vote response.
+message VoteHandlerFailed {
+  string module = 1;
+  string poll = 2;
+  string error = 3;
+}

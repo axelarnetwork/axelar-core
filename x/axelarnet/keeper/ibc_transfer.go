@@ -107,11 +107,11 @@ func (i IBCKeeper) getPortAndChannel(ctx sdk.Context, chain nexus.ChainName) (st
 		return "", "", fmt.Errorf("%s does not have a valid IBC path", chain.String())
 	}
 
-	pathSplit := strings.SplitN(path, "/", 2)
-	if len(pathSplit) != 2 {
+	portID, channelID, err := types.ParseIBCPath(path)
+	if err != nil {
 		return "", "", fmt.Errorf("invalid path %s for chain %s", path, chain.String())
 	}
 
-	return pathSplit[0], pathSplit[1], nil
+	return portID, channelID, nil
 
 }

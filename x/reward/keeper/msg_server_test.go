@@ -137,10 +137,14 @@ func TestHandleMsgRefundRequest(t *testing.T) {
 				registerTestService(msgServiceRouter, succeededHandler)
 
 			}).Then("should refund transaction fee", func(t *testing.T) {
-				_, err := server.RefundMsg(sdk.WrapSDKContext(ctx), msg)
+				res, err := server.RefundMsg(sdk.WrapSDKContext(ctx), msg)
 				assert.NoError(t, err)
 				assert.Len(t, refundKeeper.GetPendingRefundCalls(), 1)
 				assert.Len(t, bankKeeper.SendCoinsFromModuleToAccountCalls(), 1)
+
+				// the hashed response carries the inner message's data only, never its log
+				assert.Empty(t, res.Log)
+				assert.NotNil(t, res.Data)
 			}),
 		).
 		Run(t)

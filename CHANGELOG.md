@@ -1,5 +1,140 @@
 # Changelog
 
+## [v1.6.3](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.3)
+
+### Improvements
+
+* [#2459](https://github.com/axelarnetwork/axelar-core/pull/2459) Build on top of public repositories again, instead of the temporary private repositories.
+
+## [v1.6.2](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.2)
+
+### State Machine Breaking
+
+* [#2456](https://github.com/axelarnetwork/axelar-core/pull/2456) Bump CometBFT to v0.38.27-rc2 for a security fix in how the block time is computed. It includes v0.38.26, which adds support for the post-quantum ML-DSA-65 key type and signatures
+* [#2455](https://github.com/axelarnetwork/axelar-core/pull/2455) Register the upgrade plan `v1.6.2`, without store changes and with the default handler, so that chains that already ran the `v1.6` upgrade with v1.6.0/v1.6.1 (testnet and devnet-amplifier) can switch to v1.6.2 through a governance `software-upgrade` proposal
+* [#2454](https://github.com/axelarnetwork/axelar-core/pull/2454) Return only the error codespace and code in batch and vote message responses. A batched message without a handler now fails with the same text as it would outside a batch. The full error text is kept in the `BatchedMessageFailed` event for batched messages and in the new `VoteHandlerFailed` event for failed vote handlers. Batch responses no longer include the events of successful batched messages; those remain in the transaction's events. Chains that ran the v1.6 upgrade keep the previous responses until they execute the `v1.6.2` upgrade
+* [#2451](https://github.com/axelarnetwork/axelar-core/pull/2451) Bump wasmd to v0.60.11-rc.4 and wasmvm to v2.3.7-rc.4 for a CosmWasm security fix. Dynamically linked binaries need the patched libwasmvm v2.3.7-rc.4 shipped with this release; nodes with an older libwasmvm refuse to start
+* [#2450](https://github.com/axelarnetwork/axelar-core/pull/2450) Allow an authz `MsgExec` to wrap `StartKeygenRequest` and `CreateTransferOperatorshipRequest`, so a chain management account can delegate key rotation to another key. The granter must still hold `ROLE_CHAIN_MANAGEMENT`
+
+### Bug Fixes
+
+* [#2453](https://github.com/axelarnetwork/axelar-core/pull/2453) Bump cosmos-sdk to v0.53.9-rc1, with the axelar patches of our fork on top
+
+## [v1.6.1](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.1)
+
+### State Machine Breaking
+
+* [#2441](https://github.com/axelarnetwork/axelar-core/pull/2441) Bump Go to 1.26.10, go-ethereum to v1.17.0, and dependencies (including klauspost/compress v1.18.7, filippo.io/edwards25519 v1.1.1 and aws-sdk-go-v2/service/s3 v1.97.3)
+* [#2425](https://github.com/axelarnetwork/axelar-core/pull/2425) Bump wasmd to v0.60.9 and wasmvm to v2.3.5
+* [#2437](https://github.com/axelarnetwork/axelar-core/pull/2437) Bump the cosmos-sdk fork
+* [#2440](https://github.com/axelarnetwork/axelar-core/pull/2440) Add an emergency pause that rejects every transaction outside a per-level allowlist, and an emergency halt that stops all nodes at the next block. Overridable if 2/3 of the validators run with `--unsafe-skip-halt-pause`
+* [#2444](https://github.com/axelarnetwork/axelar-core/pull/2444) Raise the nexus and per-chain evm `end_blocker_limit` to 300 in the v1.6 upgrade handler
+* [#2443](https://github.com/axelarnetwork/axelar-core/pull/2443) Bound message wrapping to one level and bind every wrapped message to its wrapper's signer, skipping the bytes-only wrapper checks on recheck
+* [#2430](https://github.com/axelarnetwork/axelar-core/pull/2430) Reject transactions whose `TxRaw` encoding repeats `body_bytes` or `auth_info_bytes`
+* [#2432](https://github.com/axelarnetwork/axelar-core/pull/2432) Bound each EVM command batch by encoded size as well as gas. The bound is a per-chain governance parameter (`commandBatchSizeLimit`)
+* [#2391](https://github.com/axelarnetwork/axelar-core/pull/2391) Increase gas for `ConfirmGatewayTxs`, cap events per vote at 75, and charge the shared setup cost once per tx ID
+* [#2431](https://github.com/axelarnetwork/axelar-core/pull/2431) Reject `RetryFailedMessage` while more than 30 messages are still waiting to be routed, and `RetryFailedEvent` while more than 30 events are still waiting to be processed on that chain
+* [#2417](https://github.com/axelarnetwork/axelar-core/pull/2417) Reject a signature that another participant of the same signing session already submitted
+* [#2426](https://github.com/axelarnetwork/axelar-core/pull/2426) Call the module's `HandleFailed` whenever a signing session cannot be completed, including when `HandleCompleted` errors or panics, so modules relying on a completed-or-failed callback are always notified
+* [#2390](https://github.com/axelarnetwork/axelar-core/pull/2390) Only allow deposits into the distribution community pool and validator rewards pools in denominations that can pay fees
+* [#2402](https://github.com/axelarnetwork/axelar-core/pull/2402) Require the IBC path passed to `AddCosmosBasedChain` to name a channel on the `transfer` port that already exists and is open
+
+### Features
+
+* [#2433](https://github.com/axelarnetwork/axelar-core/pull/2433) Add a `confirmation_if_ahead` value for the `vald` EVM `finality_override`
+
+### Improvements
+
+* [#2429](https://github.com/axelarnetwork/axelar-core/pull/2429) Lower vald's default `max_batch_size` from 250 to 150
+* [#2435](https://github.com/axelarnetwork/axelar-core/pull/2435) Only render block messages in `LogMsgDecorator` when debug logging is enabled
+
+## [v1.6.0](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.6.0)
+
+Pre-release for the v1.6 upgrade. Not intended for network deployment; use v1.6.1 or later.
+
+### Improvements
+
+* [#2422](https://github.com/axelarnetwork/axelar-core/pull/2422) Bump IAVL from v1.2.4 to v1.2.8 so the async pruner keeps going when a version is missing instead of stopping for good (iavl#1065), and to pick up the fixes for the latest-version lookup after a failed legacy prune (iavl#1067) and the fast-node cache/commit race (iavl#1142). Node-local; does not affect consensus
+
+## [v1.5.5](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.5)
+
+### Improvements
+
+* [#2421](https://github.com/axelarnetwork/axelar-core/pull/2421) Build all release binaries and Docker images as position-independent executables (PIE), linking the static musl build with `-static-pie`, so ASLR randomizes the executable's load address. Linux operators should run the static binary with `kernel.randomize_va_space = 2`
+
+## [v1.5.4](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.4)
+
+### State Machine Breaking
+
+This fix is only required for stagenet and devnet-amplifier. On mainnet and testnet this is a no-op.
+
+* [#2419](https://github.com/axelarnetwork/axelar-core/pull/2419) Gate the fixed 200,000 gas charged for the `SubmitPubKey` proof of ownership verification (introduced in v1.5.3) per network: it applies from the first v1.5 block on mainnet and testnet, which run the v1.5 upgrade on v1.5.3, and activates at 2026-10-20T08:00:00Z on stagenet and devnet, which ran the v1.5 upgrade on v1.5.2 without the charge
+
+## [v1.5.3](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.3)
+
+### State Machine Breaking
+
+* [#2388](https://github.com/axelarnetwork/axelar-core/pull/2388) Resolve the source chain in the EVM vote handler's `HandleResult` from the poll metadata instead of the voter-supplied result, and reject a result whose chain does not match the poll's. `vote.VoteHandler.HandleResult` now takes the poll rather than the result
+* [#2389](https://github.com/axelarnetwork/axelar-core/pull/2389) Speed up `SubmitPubKey` by verifying the proof of public key ownership in the message handler after the cheaper keygen-session checks, charging a fixed 200,000 gas for the verification, and memoizing `GetPermissionRole` per message type
+
+## [v1.5.2](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.2)
+
+### State Machine Breaking
+
+* [#2384](https://github.com/axelarnetwork/axelar-core/pull/2384) Seed the `x/feepolicy` allowed fee denoms from the staking bond denom in the v1.5 upgrade handler, instead of leaving the module's default genesis allowlist of `uaxl` on chains that bond a different denom
+
+## [v1.5.1](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.1)
+
+### State Machine Breaking
+
+* [#2370](https://github.com/axelarnetwork/axelar-core/pull/2370) Limit a transaction to paying fees in a single denomination, taken from a governance-controlled allowlist held by the new `x/feepolicy` module (default `["uaxl"]`)
+* [#2373](https://github.com/axelarnetwork/axelar-core/pull/2373) Order the nexus EVM processing-message queue by insertion sequence (FIFO) so messages are delivered in arrival order rather than by message ID
+* [#2378](https://github.com/axelarnetwork/axelar-core/pull/2378) Stop queueing messages whose destination route needs the original payload, which the nexus `EndBlocker` can never supply
+* [#2376](https://github.com/axelarnetwork/axelar-core/pull/2376) Resolve the completed-poll chain from the poll metadata instead of the vote result, so a result naming an unregistered chain can no longer stall the `x/vote` `EndBlocker`
+* [#2375](https://github.com/axelarnetwork/axelar-core/pull/2375) Skip the missing-vote penalty when an EVM poll expires with zero votes, so it no longer marks every maintainer missing and clears their rewards
+* [#2371](https://github.com/axelarnetwork/axelar-core/pull/2371) Guard the cumulative burned-fee tracker against overflow, rolling back the tracker update for that denomination instead of failing the block
+* [#2381](https://github.com/axelarnetwork/axelar-core/pull/2381) Reuse an already registered EVM chain param subspace when creating a chain, instead of panicking on the attempt to register it again
+
+## [v1.5.0](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.5.0)
+
+Pre-release for the v1.5 upgrade. Not intended for network deployment; use v1.5.1 or later.
+
+### State Machine Breaking
+
+* [#2349](https://github.com/axelarnetwork/axelar-core/pull/2349) Migrate to cosmos-sdk v0.53, ibc-go v10, and wasmd v0.60. Removes the `x/crisis` and `x/capability` modules and their stores, registers the 07-tendermint light client as a modular route, and runs the ibc core (6 -> 8) and ibc transfer (5 -> 6, `DenomTrace` -> `Denom`) state migrations at the upgrade height. The ibc transfer REST/CLI query surface is renamed upstream (`denom_traces` -> `denoms`); `x/tss` remains for historical transaction decoding
+* [#2358](https://github.com/axelarnetwork/axelar-core/pull/2358) Add the `x/authz` module, enabling scoped, revocable, expiring authorization grants (e.g. a validator delegating governance voting to an operational key). `MsgExec` is restricted to flat messages: it cannot wrap another `MsgExec` or a batch request, and a batch request cannot wrap a `MsgExec`
+* [#2353](https://github.com/axelarnetwork/axelar-core/pull/2353) Add nexus migration (8 -> 9) that eagerly reallocates existing `MaintainerState` bitmaps down to the reduced max size, so stored states stop carrying oversized buffers in the KV store even for maintainers on deactivated chains that never vote again
+* [#2359](https://github.com/axelarnetwork/axelar-core/pull/2359) Raise the wasm static validation limits (`MaxFunctionLocals` 2048, `MaxTotalFunctionLocals` 20,000) above the wasmvm v2.3.4 defaults, which reject optimizer-built amplifier contracts at store-code time
+* [#2362](https://github.com/axelarnetwork/axelar-core/pull/2362) Tighten the ABI inflation guard for `CosmWasmV1` payloads: lower the inflation budget to 50kb, restrict wasm argument types to an allowlist, and charge for element types of empty dynamic arrays
+
+### Features
+
+* [#2344](https://github.com/axelarnetwork/axelar-core/pull/2344) Confirm transaction inclusion via CometBFT event subscriptions instead of indexer polling, so `vald` can broadcast against nodes with the transaction indexer disabled and no longer polls for every tx
+* [#2361](https://github.com/axelarnetwork/axelar-core/pull/2361) Reject `MsgRetryFailedEvent` for deprecated pre-v1.4 event types with a clear error instead of a recovered panic
+
+### Bug Fixes
+
+* [#2356](https://github.com/axelarnetwork/axelar-core/pull/2356) Charge execution gas before translating the message payload so the decode and ABI inflation guards are metered before they run
+* [#2365](https://github.com/axelarnetwork/axelar-core/pull/2365) Flatten a `RefundMsgRequest`'s inner message in the ante handler so it passes through the message ante decorators (`RestrictedTx`, `CheckProxy`, etc.), consistent with how authz `MsgExec` and auxiliary `BatchRequest` inner messages are handled
+* [#2341](https://github.com/axelarnetwork/axelar-core/pull/2341) Reject `RefundMsg` requests whose inner message has a different `permission_role` than the wrapping request
+* [#2346](https://github.com/axelarnetwork/axelar-core/pull/2346) Derive the refund sender from each msg, not the first
+* [#2351](https://github.com/axelarnetwork/axelar-core/pull/2351) Clear accrued rewards when a chain maintainer voluntarily deregisters, matching the automatic removal path
+
+### Improvements
+
+* [#2349](https://github.com/axelarnetwork/axelar-core/pull/2349) Bump wasmd to v0.60.8 and wasmvm to v2.3.4, patching CWA-2026-005 (high-severity block-production delay via wasm execution)
+* [#2377](https://github.com/axelarnetwork/axelar-core/pull/2377) Bump the cosmos-sdk fork to v0.53.8 and cometbft to v0.38.25
+* [#2363](https://github.com/axelarnetwork/axelar-core/pull/2363) Bump the `github.com/cosmos/rosetta` fork to the `axelar-core-v1.5.x-compatible` branch (commit c9ce423) for compatibility with the v1.5 cosmos-sdk v0.53 / ibc-go v10 stack
+* [#2355](https://github.com/axelarnetwork/axelar-core/pull/2355) Bump grpc (v1.82.0), x/net (v0.56.0), go-ethereum (v1.16.9), xz (v0.5.15), and go-getter (v1.7.9) to address security advisories
+* [#2348](https://github.com/axelarnetwork/axelar-core/pull/2348) Bump ledger-cosmos-go to v0.15.0 and zondax/ledger-go to v1.0.0 (plus transitive dependency updates) so the CLI can talk to devices running the latest Ledger firmware and Cosmos app
+* [#2369](https://github.com/axelarnetwork/axelar-core/pull/2369) Disable `axelard export`: state export to genesis is not supported, since axelar-core upgrades via in-place store migrations rather than genesis export/import. The command now returns a clear error instead of silently producing non-round-trippable genesis (in-flight IBC correlation, the nexus processing-message index, the wasm activation flag, and in-flight vote tallies are not round-trippable)
+* [#2367](https://github.com/axelarnetwork/axelar-core/pull/2367) Remove the dead link-deposit CLI commands (`evm link`, `evm confirm-erc20-deposit`, `evm create-burn-tokens`, `axelarnet link`, `axelarnet confirm-deposit`) whose backing Msg RPCs were removed in [#2321](https://github.com/axelarnetwork/axelar-core/pull/2321)
+* [#2360](https://github.com/axelarnetwork/axelar-core/pull/2360) Remove the superseded nexus (6 -> 7, 7 -> 8) and axelarnet (7 -> 8) in-place store migrations and their registrations. Consensus versions are unchanged (nexus 9, axelarnet 8)
+* [#2364](https://github.com/axelarnetwork/axelar-core/pull/2364) Remove the superseded multisig (2 -> 3), permission (1 -> 2), reward (1 -> 2), tss (3 -> 4), vote (2 -> 3), and evm (10 -> 11 link-deposit cleanup) in-place store migrations and their registrations. All networks store these modules at their current consensus versions, so the handlers can no longer be invoked. The evm bytecode migration stays registered wrapping a no-op
+* [#2343](https://github.com/axelarnetwork/axelar-core/pull/2343) Speed up block catch-up by persisting the reward pool once per batch instead of re-marshaling and writing it for every reward added
+* [#2342](https://github.com/axelarnetwork/axelar-core/pull/2342) Speed up block catch-up by recovering maintainer addresses directly from store keys instead of unmarshaling each stored value
+* [#2350](https://github.com/axelarnetwork/axelar-core/pull/2350) Add regression tests pinning the per-source `CommandID` (EVM, Cosmos, amplifier) for the nexus to EVM message delivery route
+
 ## [v1.4.9](https://github.com/axelarnetwork/axelar-core/releases/tag/v1.4.9)
 
 ### Bug Fixes

@@ -1,16 +1,20 @@
 package keeper_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"cosmossdk.io/log"
 	"cosmossdk.io/math"
 	store "cosmossdk.io/store/types"
+	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	paramstypes "github.com/cosmos/cosmos-sdk/x/params/types"
+	"github.com/cosmos/gogoproto/proto"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	appParams "github.com/axelarnetwork/axelar-core/app/params"
 	"github.com/axelarnetwork/axelar-core/testutils/fake"
@@ -72,7 +76,7 @@ func TestMsgServer_VoteGracePeriod(t *testing.T) {
 	// Register a mock vote handler for test-module
 	voteHandler := &exportedMock.VoteHandlerMock{
 		IsFalsyResultFunc:       func(codec.ProtoMarshaler) bool { return false },
-		HandleResultFunc:        func(sdk.Context, codec.ProtoMarshaler) error { return nil },
+		HandleResultFunc:        func(sdk.Context, exported.Poll) error { return nil },
 		HandleExpiredPollFunc:   func(sdk.Context, exported.Poll) error { return nil },
 		HandleFailedPollFunc:    func(sdk.Context, exported.Poll) error { return nil },
 		HandleCompletedPollFunc: func(sdk.Context, exported.Poll) error { return nil },
@@ -151,7 +155,7 @@ func TestMsgServer_VoteFailedPoll(t *testing.T) {
 
 	voteHandler := &exportedMock.VoteHandlerMock{
 		IsFalsyResultFunc:       func(codec.ProtoMarshaler) bool { return false },
-		HandleResultFunc:        func(sdk.Context, codec.ProtoMarshaler) error { return nil },
+		HandleResultFunc:        func(sdk.Context, exported.Poll) error { return nil },
 		HandleExpiredPollFunc:   func(sdk.Context, exported.Poll) error { return nil },
 		HandleFailedPollFunc:    func(sdk.Context, exported.Poll) error { return nil },
 		HandleCompletedPollFunc: func(sdk.Context, exported.Poll) error { return nil },
@@ -193,4 +197,93 @@ func TestMsgServer_VoteFailedPoll(t *testing.T) {
 
 	_, err = server.Vote(ctx, types.NewVoteRequest(voter4Proxy, pollID, &evmtypes.VoteEvents{Events: []evmtypes.Event{{}}}))
 	assert.ErrorContains(t, err, "poll failed")
+}
+
+// completePollWithFailingHandler lets two voters complete a poll whose vote handler fails with an error text that
+// differs between nodes, and returns the context of the completing vote and its response
+func completePollWithFailingHandler(t *testing.T) (sdk.Context, *types.VoteResponse, exported.PollID) {
+	enc := appParams.MakeEncodingConfig()
+	types.RegisterLegacyAminoCodec(enc.Amino)
+	types.RegisterInterfaces(enc.InterfaceRegistry)
+	enc.InterfaceRegistry.RegisterImplementations((*codec.ProtoMarshaler)(nil), &evmtypes.VoteEvents{})
+	subspace := paramstypes.NewSubspace(enc.Codec, enc.Amino, store.NewKVStoreKey("voteParams"), store.NewKVStoreKey("tvoteParams"), "vote")
+
+	voter1Proxy, voter2Proxy := rand.AccAddr(), rand.AccAddr()
+	voter1Val, voter2Val := rand.ValAddr(), rand.ValAddr()
+	snapshotter := &mock.SnapshotterMock{
+		GetOperatorFunc: func(ctx sdk.Context, proxy sdk.AccAddress) sdk.ValAddress {
+			switch proxy.String() {
+			case voter1Proxy.String():
+				return voter1Val
+			case voter2Proxy.String():
+				return voter2Val
+			}
+			return nil
+		},
+	}
+
+	k := keeper.NewKeeper(enc.Codec, store.NewKVStoreKey(types.StoreKey), subspace, snapshotter, &mock.StakingKeeperMock{}, &mock.RewarderMock{})
+
+	// the error text holds the address of a fresh allocation, so it differs between nodes
+	k.SetVoteRouter(types.NewRouter().AddHandler("test-module", &exportedMock.VoteHandlerMock{
+		IsFalsyResultFunc: func(codec.ProtoMarshaler) bool { return false },
+		HandleResultFunc: func(sdk.Context, exported.Poll) error {
+			return fmt.Errorf("event %p is already confirmed", new(int))
+		},
+	}))
+
+	ctx := sdk.NewContext(fake.NewMultiStore(), sdk.Context{}.BlockHeader(), false, log.NewTestLogger(t)).WithBlockHeight(100)
+	k.SetParams(ctx, types.DefaultParams())
+	server := keeper.NewMsgServerImpl(k)
+
+	participants := []snapshot.Participant{
+		snapshot.NewParticipant(voter1Val, math.NewUint(100)),
+		snapshot.NewParticipant(voter2Val, math.NewUint(100)),
+	}
+	pollID, err := k.InitializePoll(ctx, exported.NewPollBuilder(
+		"test-module",
+		utils.NewThreshold(51, 100),
+		snapshot.NewSnapshot(time.Now(), 1, participants, math.NewUint(200)),
+		ctx.BlockHeight()+100,
+	))
+	require.NoError(t, err)
+
+	voteData := &evmtypes.VoteEvents{Events: []evmtypes.Event{{}}}
+	_, err = server.Vote(ctx, types.NewVoteRequest(voter1Proxy, pollID, voteData))
+	require.NoError(t, err)
+
+	// the second vote completes the poll and the handler fails
+	ctx = ctx.WithEventManager(sdk.NewEventManager())
+	res, err := server.Vote(ctx, types.NewVoteRequest(voter2Proxy, pollID, voteData))
+	require.NoError(t, err)
+
+	return ctx, res, pollID
+}
+
+func voteHandlerFailedEvents(t *testing.T, ctx sdk.Context) []*types.VoteHandlerFailed {
+	var failed []*types.VoteHandlerFailed
+	for _, e := range ctx.EventManager().Events() {
+		if e.Type != proto.MessageName(&types.VoteHandlerFailed{}) {
+			continue
+		}
+		msg, err := sdk.ParseTypedEvent(abci.Event(e))
+		require.NoError(t, err)
+		failed = append(failed, msg.(*types.VoteHandlerFailed))
+	}
+	return failed
+}
+
+func TestMsgServer_VoteHandlerFails(t *testing.T) {
+	ctx, res, pollID := completePollWithFailingHandler(t)
+
+	// the response is hashed, so it only carries the code
+	assert.Equal(t, "vote handler failed: codespace: undefined, code: 1", res.Log)
+
+	// the full error text is still available off the consensus path
+	failed := voteHandlerFailedEvents(t, ctx)
+	require.Len(t, failed, 1)
+	assert.Equal(t, "test-module", failed[0].Module)
+	assert.Equal(t, pollID.String(), failed[0].Poll)
+	assert.Contains(t, failed[0].Error, "is already confirmed")
+	assert.Contains(t, failed[0].Error, "0x")
 }

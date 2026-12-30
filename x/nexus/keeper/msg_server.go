@@ -20,6 +20,10 @@ var _ types.MsgServiceServer = msgServer{}
 const allChain = ":all:"
 const wasmAsChain = ":wasm:"
 
+// maxRouteMessageQueueSizeForRetry is the route message queue size above which failed messages can no longer be retried.
+// 0 only allows retries while the queue is empty, -1 disables retries entirely.
+const maxRouteMessageQueueSizeForRetry = 30
+
 type msgServer struct {
 	types.Nexus
 	snapshotter types.Snapshotter
@@ -324,6 +328,11 @@ func (s msgServer) RetryFailedMessage(c context.Context, req *types.RetryFailedM
 
 	if !msg.Is(exported.Failed) {
 		return nil, fmt.Errorf("message %s is not in failed status", req.ID)
+	}
+
+	// retries are rare in practice, so refusing them under backlog prevents them from being used to keep the queue busy
+	if s.RouteMessageQueueExceeds(ctx, maxRouteMessageQueueSizeForRetry) {
+		return nil, fmt.Errorf("cannot retry message %s while more than %d messages are pending routing", req.ID, maxRouteMessageQueueSizeForRetry)
 	}
 
 	if err := s.EnqueueRouteMessage(ctx, req.ID); err != nil {
