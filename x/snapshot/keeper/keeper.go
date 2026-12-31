@@ -33,7 +33,7 @@ type Keeper struct {
 	params   params.Subspace
 }
 
-// NewKeeper creates a new keeper for the staking module
+// NewKeeper creates a new keeper for the snapshot module
 func NewKeeper(cdc codec.BinaryCodec, key store.StoreKey, paramSpace params.Subspace, staking types.StakingKeeper, bank types.BankKeeper, slasher types.Slasher) Keeper {
 	return Keeper{
 		storeKey: key,

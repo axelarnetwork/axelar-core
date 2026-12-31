@@ -20,7 +20,7 @@ func NewGRPCQuerier(k Keeper) Querier {
 	return Querier{keeper: k}
 }
 
-// Params returns the policyfees module params
+// Params returns the feepolicy module params
 func (q Querier) Params(c context.Context, _ *types.ParamsRequest) (*types.ParamsResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
 
