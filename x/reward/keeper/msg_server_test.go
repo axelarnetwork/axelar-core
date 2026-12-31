@@ -41,7 +41,7 @@ func TestHandleMsgRefundRequest(t *testing.T) {
 		msg          *types.RefundMsgRequest
 	)
 
-	givenMsgServer := Given("an Auxiliary msg server", func() {
+	givenMsgServer := Given("a reward msg server", func() {
 		ctx = rand2.Context(fake.NewMultiStore(), t)
 		msgServiceRouter = bam.NewMsgServiceRouter()
 

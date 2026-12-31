@@ -90,8 +90,7 @@ type Nexus interface {
 	NewLockableAsset(ctx sdk.Context, ibc nexustypes.IBCKeeper, bank nexustypes.BankKeeper, coin sdk.Coin) (nexus.LockableAsset, error)
 }
 
-// BankKeeper defines the expected interface contract the vesting module requires
-// for creating vesting accounts with funds.
+// BankKeeper defines the expected bank keeper
 type BankKeeper interface {
 	SendCoins(ctx context.Context, fromAddr sdk.AccAddress, toAddr sdk.AccAddress, amt sdk.Coins) error
 	MintCoins(ctx context.Context, moduleName string, amt sdk.Coins) error

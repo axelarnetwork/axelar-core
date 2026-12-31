@@ -24,7 +24,7 @@ var (
 	pauseSkippedKey = []byte("pause_skipped")
 )
 
-// Keeper provides access to all state changes regarding the gov module
+// Keeper provides access to all state changes regarding the permission module
 type Keeper struct {
 	storeKey  store.StoreKey
 	tstoreKey store.StoreKey
