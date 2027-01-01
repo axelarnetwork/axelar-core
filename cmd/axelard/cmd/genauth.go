@@ -17,7 +17,7 @@ const (
 	flagTxSigLimit = "tx-sig-limit"
 )
 
-// SetGenesisAuthCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisAuthCmd returns set-genesis-auth cobra Command.
 func SetGenesisAuthCmd(defaultNodeHome string) *cobra.Command {
 	var (
 		txSigLimit uint64

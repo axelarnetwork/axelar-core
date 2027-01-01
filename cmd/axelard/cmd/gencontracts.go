@@ -19,7 +19,7 @@ const (
 	flagBurnable = "burnable"
 )
 
-// SetGenesisEVMContractsCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisEVMContractsCmd returns set-genesis-evm-contracts cobra Command.
 func SetGenesisEVMContractsCmd(defaultNodeHome string) *cobra.Command {
 	var tokenFile, burnableFile string
 

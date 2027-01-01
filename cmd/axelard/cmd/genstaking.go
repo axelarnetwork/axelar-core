@@ -23,7 +23,7 @@ const (
 	flagBondDenom         = "bond-denom"
 )
 
-// SetGenesisStakingCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisStakingCmd returns set-genesis-staking cobra Command.
 func SetGenesisStakingCmd(defaultNodeHome string) *cobra.Command {
 	var (
 		unbond            string
