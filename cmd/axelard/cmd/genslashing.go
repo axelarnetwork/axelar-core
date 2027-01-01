@@ -23,7 +23,7 @@ const (
 	flagSlashFractionDowntime   = "slash-fraction-downtime"
 )
 
-// SetGenesisSlashingCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisSlashingCmd returns set-genesis-slashing cobra Command.
 func SetGenesisSlashingCmd(defaultNodeHome string) *cobra.Command {
 	var (
 		signedBlocksWindow      uint64

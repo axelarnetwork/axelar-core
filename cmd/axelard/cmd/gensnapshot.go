@@ -16,7 +16,7 @@ import (
 
 const flagMinProxyBalance = "min-proxy-balance"
 
-// SetGenesisSnapshotCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisSnapshotCmd returns set-genesis-snapshot cobra Command.
 func SetGenesisSnapshotCmd(defaultNodeHome string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set-genesis-snapshot",

@@ -19,7 +19,7 @@ const (
 	flagThreshold = "threshold"
 )
 
-// SetGenesisVoteCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisVoteCmd returns set-genesis-vote cobra Command.
 func SetGenesisVoteCmd(defaultNodeHome string) *cobra.Command {
 	var (
 		threshold string

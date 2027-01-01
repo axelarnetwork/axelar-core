@@ -20,7 +20,7 @@ const (
 	flagKeyMgmtRelativeInflationRate     = "key-mgmt-relative-inflation-rate"
 )
 
-// SetGenesisRewardCmd returns set-genesis-chain-params cobra Command.
+// SetGenesisRewardCmd returns set-genesis-reward cobra Command.
 func SetGenesisRewardCmd(defaultNodeHome string) *cobra.Command {
 	var (
 		externalChainVotingInflationRate string

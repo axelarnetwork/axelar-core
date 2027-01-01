@@ -17,7 +17,7 @@ import (
 	tss "github.com/axelarnetwork/axelar-core/x/tss/exported"
 )
 
-// AddGenesisEVMChainCmd returns set-genesis-chain cobra Command.
+// AddGenesisEVMChainCmd returns add-genesis-evm-chain cobra Command.
 func AddGenesisEVMChainCmd(defaultNodeHome string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add-genesis-evm-chain [name]",
